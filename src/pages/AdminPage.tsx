@@ -454,7 +454,7 @@ export const AdminPage: React.FC = () => {
   // below (e.g. "White"), which is a real, distinct dimension the factory
   // tracks. Both feed the SKU and the ERP's variant identifier together.
   const [formColor, setFormColor] = useState('');
-  const [formColorHex, setFormColorHex] = useState('#FBF6EE');
+  const [formColorHex, setFormColorHex] = useState('');
   const [formFabricColor, setFormFabricColor] = useState('');
   const [formNoPrints, setFormNoPrints] = useState(false);
   const [formSizes, setFormSizes] = useState<string[]>([]);
@@ -1504,7 +1504,7 @@ export const AdminPage: React.FC = () => {
       setFormColor(product.color || '');
       setFormFabricColor(product.fabricColor || '');
       setFormNoPrints(product.noPrints || false);
-      setFormColorHex(product.colorHex || '#FBF6EE');
+      setFormColorHex(product.colorHex || '');
       setFormSizes(product.sizes || []);
       setFormFreeSize((product.sizes || []).some(s => s.includes('/')));
       setFormCollar(product.collar || 'Spread');
@@ -1541,7 +1541,7 @@ export const AdminPage: React.FC = () => {
       setFormColor('');
       setFormFabricColor('');
       setFormNoPrints(false);
-      setFormColorHex('#FBF6EE');
+      setFormColorHex('');
       setFormSizes([]);
       setFormFreeSize(false);
       setFormCollar('Spread');
@@ -1853,37 +1853,44 @@ export const AdminPage: React.FC = () => {
     }
 
     // Every field marked * on this form must be explicitly filled in
-    // before a product can be created — collected together (not checked
-    // one at a time) so a single save attempt tells the admin everything
-    // that's missing in one message, instead of a slow fix-one-resubmit-
-    // hit-the-next-one loop. Fit Profile/Collar Style/Sleeve Cut/Color
-    // Palette Accent Hex/Storefront Category/Storefront Sub-Category are
-    // marked * too but never actually appear here: they're plain <select>s
-    // with no blank option and a real default, so they can't come back
-    // empty — nothing to validate.
+    // before a brand-new product can be created — collected together (not
+    // checked one at a time) so a single save attempt tells the admin
+    // everything that's missing in one message, instead of a slow
+    // fix-one-resubmit-hit-the-next-one loop. Only applies when creating:
+    // editing an existing product (which may predate these rules) still
+    // only enforces the original four below (Name/Price/Sizes/Images), so
+    // fixing one missed field on an old product doesn't also force
+    // backfilling everything else it's missing in the same visit. Fit
+    // Profile/Collar Style/Sleeve Cut/Storefront Category/Storefront
+    // Sub-Category are marked * too but never actually appear here:
+    // they're plain <select>s with no blank option and a real default, so
+    // they can't come back empty — nothing to validate. Color Palette
+    // Accent Hex is deliberately NOT required — see its own field comment.
     const missingFields: string[] = [];
     if (!formName.trim()) missingFields.push('Product Name');
-    if (!formSlug.trim()) missingFields.push('URL Slug');
-    if (!formCollection) missingFields.push('Merchandising Collection');
-    if (!formProductType) missingFields.push('Product Type');
-    if (getAvailableSubTypesForProductType(formProductType).length > 0 && !formProductSubType) {
-      missingFields.push('Product Sub-Type');
+    if (!editingProduct) {
+      if (!formSlug.trim()) missingFields.push('URL Slug');
+      if (!formCollection) missingFields.push('Merchandising Collection');
+      if (!formProductType) missingFields.push('Product Type');
+      if (getAvailableSubTypesForProductType(formProductType).length > 0 && !formProductSubType) {
+        missingFields.push('Product Sub-Type');
+      }
+      if (!formMaterialType) missingFields.push('Material Type');
+      if (!formTaxClass) missingFields.push('Tax Class');
+      if (!formDescription.trim()) missingFields.push('Short Description');
+      if (!formDetails.trim()) missingFields.push('Full Description & Fabric Details');
+      if (!formCareInstructions.trim()) missingFields.push('Care Instructions');
+      if (!formCompareAtPrice || isNaN(Number(formCompareAtPrice))) missingFields.push('Discounted / Compare At Price');
+      if (!formFabric.trim()) missingFields.push('Fabric Material Specifications');
     }
-    if (!formMaterialType) missingFields.push('Material Type');
-    if (!formTaxClass) missingFields.push('Tax Class');
-    if (!formDescription.trim()) missingFields.push('Short Description');
-    if (!formDetails.trim()) missingFields.push('Full Description & Fabric Details');
-    if (!formCareInstructions.trim()) missingFields.push('Care Instructions');
     if (!formPrice || isNaN(Number(formPrice))) missingFields.push('Price (INR)');
-    if (!formCompareAtPrice || isNaN(Number(formCompareAtPrice))) missingFields.push('Discounted / Compare At Price');
-    if (!formFabric.trim()) missingFields.push('Fabric Material Specifications');
     if (formSizes.length === 0) missingFields.push('Available Sizes');
 
     const totalImages = formImages.length + selectedFiles.length;
     if (totalImages < 1) missingFields.push('Product Media Images');
 
     if (missingFields.length > 0) {
-      showToast(`Please fill in these required fields before creating the product: ${missingFields.join(', ')}.`);
+      showToast(`Please fill in these required fields before ${editingProduct ? 'saving' : 'creating'} the product: ${missingFields.join(', ')}.`);
       return;
     }
 
@@ -2089,7 +2096,7 @@ export const AdminPage: React.FC = () => {
           color: entry.printName,
           fabricColor: entry.fabricColor || undefined,
           noPrints: entry.noPrints,
-          colorHex: formColorHex || '#FBF6EE',
+          colorHex: formColorHex || '',
           sizes: formSizes,
           collar: (formCategory === 'tops-shirts' ? formCollar : undefined) as any,
           sleeve: (formCategory === 'tops-shirts' ? formSleeve : undefined) as any,
@@ -3291,7 +3298,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">URL Slug (SEO Permalink) *</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">URL Slug (SEO Permalink){!editingProduct && ' *'}</label>
                         <input
                           type="text"
                           value={formSlug}
@@ -3359,7 +3366,7 @@ export const AdminPage: React.FC = () => {
 
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Merchandising Collection *</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Merchandising Collection{!editingProduct && ' *'}</label>
                             <select
                               value={formCollection}
                               onChange={(e) => handleCollectionChange(e.target.value)}
@@ -3373,7 +3380,7 @@ export const AdminPage: React.FC = () => {
                           </div>
 
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Type *</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Type{!editingProduct && ' *'}</label>
                             <select
                               value={formProductType}
                               onChange={(e) => handleProductTypeChange(e.target.value)}
@@ -3389,7 +3396,7 @@ export const AdminPage: React.FC = () => {
 
                         {getAvailableSubTypesForProductType(formProductType).length > 0 && (
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Sub-Type *</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Sub-Type{!editingProduct && ' *'}</label>
                             <select
                               value={formProductSubType}
                               onChange={(e) => setFormProductSubType(e.target.value)}
@@ -3404,7 +3411,7 @@ export const AdminPage: React.FC = () => {
                         )}
 
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Material Type *</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Material Type{!editingProduct && ' *'}</label>
                           <select
                             value={formMaterialType}
                             onChange={(e) => setFormMaterialType(e.target.value)}
@@ -3436,7 +3443,7 @@ export const AdminPage: React.FC = () => {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-600 block">Tax Class (tax_class) *</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-600 block">Tax Class (tax_class){!editingProduct && ' *'}</label>
                           <select
                             value={formTaxClass}
                             onChange={(e) => setFormTaxClass(e.target.value)}
@@ -3508,7 +3515,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Short Description *</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Short Description{!editingProduct && ' *'}</label>
                         <textarea
                           rows={3}
                           value={formDescription}
@@ -3519,7 +3526,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Full Description & Fabric details (One per line) *</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Full Description & Fabric details (One per line){!editingProduct && ' *'}</label>
                         <textarea
                           rows={4}
                           value={formDetails}
@@ -3530,7 +3537,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Care Instructions (One per line) *</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Care Instructions (One per line){!editingProduct && ' *'}</label>
                         <textarea
                           rows={3}
                           value={formCareInstructions}
@@ -3560,7 +3567,7 @@ export const AdminPage: React.FC = () => {
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Discounted / Compare At Price (INR) *</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Discounted / Compare At Price (INR){!editingProduct && ' *'}</label>
                           <input
                             type="number"
                             min="0"
@@ -3575,7 +3582,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Fabric Material specifications *</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Fabric Material specifications{!editingProduct && ' *'}</label>
                         <input
                           type="text"
                           value={formFabric}
@@ -3734,11 +3741,11 @@ export const AdminPage: React.FC = () => {
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Color Palette Accent Hex *</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Color Palette Accent Hex</label>
                           <div className="flex gap-2">
                             <input
                               type="color"
-                              value={formColorHex}
+                              value={formColorHex || '#FFFFFF'}
                               onChange={(e) => setFormColorHex(e.target.value)}
                               className="w-10 h-9 p-0.5 border border-stone-200 rounded cursor-pointer shrink-0"
                             />
@@ -3746,11 +3753,24 @@ export const AdminPage: React.FC = () => {
                               type="text"
                               value={formColorHex}
                               onChange={(e) => setFormColorHex(e.target.value)}
-                              placeholder="#FBF6EE"
+                              placeholder="Leave blank for prints — e.g. #FBF6EE"
                               className="w-full px-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-stone-50 font-mono text-[11px] text-stone-800"
                             />
+                            {formColorHex && (
+                              <button
+                                type="button"
+                                onClick={() => setFormColorHex('')}
+                                className="shrink-0 px-2 text-[10px] font-bold uppercase text-stone-400 hover:text-stone-600"
+                              >
+                                Clear
+                              </button>
+                            )}
                           </div>
-                          <p className="text-[10px] text-stone-400">Optional — just a swatch dot color, doesn't affect SKU or stock.</p>
+                          <p className="text-[10px] text-stone-400">
+                            Optional — only draws a flat color swatch dot on the product page, doesn't affect SKU or stock.
+                            Best for solids; for a print, leave this blank and let the Print selector's own photo thumbnails
+                            do the job instead.
+                          </p>
                         </div>
                       </div>
 

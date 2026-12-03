@@ -360,19 +360,27 @@ export const ProductDetailPage: React.FC = () => {
           </p>
 
           {/* Fabric Color display — falls back to `color` for legacy
-              products saved before Fabric Color/Print Name were split. */}
+              products saved before Fabric Color/Print Name were split. The
+              flat hex swatch dot only makes sense for a genuine solid
+              color — for a print, colorHex is left blank on purpose (see
+              the admin form's own field comment) and the Print selector's
+              real photo thumbnails below do that job instead, so the dot
+              itself is hidden entirely rather than showing a meaningless
+              guessed color. */}
           <div className="space-y-2">
             <span className="text-[11px] font-sans font-bold uppercase tracking-widest text-[#2A211C]/60">
               Color: <strong className="text-[#2A211C]">{product.fabricColor || product.color}</strong>
             </span>
-            <div className="flex gap-2">
-              <button
-                className="w-8 h-8 rounded-full border-2 border-[#2A211C] p-0.5 flex items-center justify-center cursor-default bg-white"
-                aria-label={product.fabricColor || product.color}
-              >
-                <span className="w-full h-full rounded-full border border-black/10" style={{ backgroundColor: product.colorHex }} />
-              </button>
-            </div>
+            {product.colorHex && (
+              <div className="flex gap-2">
+                <button
+                  className="w-8 h-8 rounded-full border-2 border-[#2A211C] p-0.5 flex items-center justify-center cursor-default bg-white"
+                  aria-label={product.fabricColor || product.color}
+                >
+                  <span className="w-full h-full rounded-full border border-black/10" style={{ backgroundColor: product.colorHex }} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Print selector — every other variant (any Fabric Color, any
