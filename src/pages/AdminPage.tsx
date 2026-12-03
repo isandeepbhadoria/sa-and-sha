@@ -1632,7 +1632,14 @@ export const AdminPage: React.FC = () => {
   // Edit instead.
   const applyPickedVariant = (pattern: ErpPattern, variant: ErpPatternVariant) => {
     setFormName(pattern.displayName);
-    setFormSlug(slugify(pattern.displayName));
+    // Folds Fabric Colour + Print Name into the default slug (e.g. "Halter
+    // Neck Mini Dress" + "Peach" + "Blue Floral" -> halter-neck-mini-dress-
+    // peach-blue-floral) so every print of a style gets its own distinct,
+    // descriptive URL automatically — without this, every print defaulted
+    // to the same bare product-name slug and only the save-time collision
+    // guard below told them apart, as a meaningless "-2", "-3", ... suffix.
+    // Still just the default: the URL Slug field stays editable below.
+    setFormSlug(slugify([pattern.displayName, variant.fabricColor, variant.noPrints ? 'Solid' : variant.printName].filter(Boolean).join(' ')));
     setFormStyleNumber(pattern.styleNumber);
     setFormFabricColor(variant.fabricColor || '');
     setFormColor(variant.noPrints ? '' : (variant.printName || ''));
