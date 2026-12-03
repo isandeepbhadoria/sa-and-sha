@@ -267,8 +267,11 @@ export const ProductDetailPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Thumbnail strip */}
-          <div className="flex md:flex-col gap-3 shrink-0 overflow-x-auto md:overflow-y-auto max-h-[500px] py-1">
+          {/* Thumbnail strip — no vertical scroll cap on desktop: 6 is the
+              hard max images per product (see AdminPage's own upload
+              limit), so all of them always fit without needing to scroll.
+              Horizontal scroll stays for the mobile row layout. */}
+          <div className="flex md:flex-col gap-3 shrink-0 overflow-x-auto md:overflow-visible py-1">
             {(product.images || []).map((img, idx) => (
               <button
                 key={idx}
