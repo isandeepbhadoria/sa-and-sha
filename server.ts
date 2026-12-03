@@ -1660,6 +1660,97 @@ function resolveProductRoute(identifier: string, activeProducts: any[]): Product
   return { type: "NOT_FOUND" };
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Cached once per process — index.html's own content never changes between
+// requests, only between deploys (which restart the process anyway).
+let cachedIndexHtml: string | null = null;
+function readIndexHtml(distPath: string): string {
+  if (cachedIndexHtml === null) {
+    cachedIndexHtml = fs.readFileSync(path.join(distPath, "index.html"), "utf-8");
+  }
+  return cachedIndexHtml;
+}
+
+// Injects this one product's real title/description/photo into index.html's
+// <head> before it's sent for a CANONICAL /product/:slug request — mirrors
+// ProductDetailPage's own useSEO({...}) call exactly, so a real visitor's
+// browser (which runs that hook after React mounts) settles on the same
+// title/description this already shows. The point of doing it here too,
+// server-side: WhatsApp/Facebook/Twitter/Telegram link previews, and any
+// crawler that doesn't execute JavaScript, only ever see the raw HTML this
+// sends — they never run useSEO, so without this every shared product link
+// showed the same generic site-wide preview with no photo at all.
+// Replacer functions (not string templates) throughout, deliberately: a
+// product name/description containing a literal "$" would otherwise be
+// misread as a $1/$&-style replacement pattern by String.replace.
+function renderProductIndexHtml(template: string, product: any, canonicalSlug: string): string {
+  const title = escapeHtml(`${product.name} | Sa and Sha`);
+  const description = escapeHtml(`${product.name} - ${product.fabric}. ${product.description}.`);
+  const url = escapeHtml(`https://www.sa-and-sha.com/product/${canonicalSlug}`);
+  const rawImage = Array.isArray(product.images) ? product.images[0] : undefined;
+  const image = rawImage ? escapeHtml(rawImage) : "";
+
+  let html = template;
+  html = html.replace(/<title>.*?<\/title>/s, () => `<title>${title}</title>`);
+  html = html.replace(/(<meta name="description" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${description}${p2}`);
+  html = html.replace(/(<link rel="canonical" href=")[^"]*(")/, (_m, p1, p2) => `${p1}${url}${p2}`);
+  html = html.replace(/(<meta property="og:type" content=")[^"]*(")/, (_m, p1, p2) => `${p1}product${p2}`);
+  html = html.replace(/(<meta property="og:title" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${title}${p2}`);
+  html = html.replace(/(<meta property="og:description" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${description}${p2}`);
+  html = html.replace(/(<meta property="og:url" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${url}${p2}`);
+  html = html.replace(/(<meta name="twitter:title" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${title}${p2}`);
+  html = html.replace(/(<meta name="twitter:description" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${description}${p2}`);
+
+  // og:image/twitter:image don't exist in the static template at all (no
+  // generic fallback photo to swap instead) — add them right after their
+  // sibling tags, only when this product actually has a photo.
+  if (image) {
+    html = html.replace(
+      /(<meta property="og:site_name" content="[^"]*"\s*\/>)/,
+      (_m, p1) => `${p1}\n    <meta property="og:image" content="${image}" />`,
+    );
+    html = html.replace(
+      /(<meta name="twitter:card" content="[^"]*"\s*\/>)/,
+      (_m, p1) => `${p1}\n    <meta name="twitter:image" content="${image}" />`,
+    );
+  }
+
+  // Same Product/Offer shape ProductDetailPage's own productStructuredData
+  // sends client-side — a non-JS crawler gets this rich-result data too,
+  // not just a plain description.
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    image: Array.isArray(product.images) ? product.images : [],
+    description: product.description,
+    sku: product.sku || product.id,
+    brand: { "@type": "Brand", name: "Sa and Sha" },
+    offers: {
+      "@type": "Offer",
+      price: product.price,
+      priceCurrency: "INR",
+      availability: "https://schema.org/InStock",
+      itemCondition: "https://schema.org/NewCondition",
+      url: `https://www.sa-and-sha.com/product/${canonicalSlug}`,
+    },
+  };
+  html = html.replace(
+    "</head>",
+    () => `<script type="application/ld+json">${JSON.stringify(structuredData)}</script>\n  </head>`,
+  );
+
+  return html;
+}
+
 function isValidRoute(urlPath: string, activeProducts: any[] = []): boolean {
   if (!urlPath) return true;
   
@@ -16134,7 +16225,14 @@ Sitemap: https://www.sa-and-sha.com/sitemap.xml`;
           }
 
           if (resolution.type === "CANONICAL") {
-            return res.sendFile(path.join(distPath, "index.html"));
+            try {
+              const html = renderProductIndexHtml(readIndexHtml(distPath), resolution.product, resolution.slug);
+              res.set("Content-Type", "text/html; charset=utf-8");
+              return res.send(html);
+            } catch (err) {
+              console.error("[PRODUCT SEO] Failed to render product-specific meta tags, falling back to static index.html:", err);
+              return res.sendFile(path.join(distPath, "index.html"));
+            }
           } else if (resolution.type === "REDIRECT") {
             return res.redirect(301, `/product/${resolution.targetSlug}`);
           } else {
