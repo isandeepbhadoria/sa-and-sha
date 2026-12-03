@@ -1851,22 +1851,39 @@ export const AdminPage: React.FC = () => {
       showToast('Make a variant live from the Pattern Browser first.');
       return;
     }
-    if (!formName.trim()) {
-      showToast('Product name is required.');
-      return;
+
+    // Every field marked * on this form must be explicitly filled in
+    // before a product can be created — collected together (not checked
+    // one at a time) so a single save attempt tells the admin everything
+    // that's missing in one message, instead of a slow fix-one-resubmit-
+    // hit-the-next-one loop. Fit Profile/Collar Style/Sleeve Cut/Color
+    // Palette Accent Hex/Storefront Category/Storefront Sub-Category are
+    // marked * too but never actually appear here: they're plain <select>s
+    // with no blank option and a real default, so they can't come back
+    // empty — nothing to validate.
+    const missingFields: string[] = [];
+    if (!formName.trim()) missingFields.push('Product Name');
+    if (!formSlug.trim()) missingFields.push('URL Slug');
+    if (!formCollection) missingFields.push('Merchandising Collection');
+    if (!formProductType) missingFields.push('Product Type');
+    if (getAvailableSubTypesForProductType(formProductType).length > 0 && !formProductSubType) {
+      missingFields.push('Product Sub-Type');
     }
-    if (!formPrice || isNaN(Number(formPrice))) {
-      showToast('Valid price in INR is required.');
-      return;
-    }
-    if (formSizes.length === 0) {
-      showToast('At least one available size must be selected.');
-      return;
-    }
+    if (!formMaterialType) missingFields.push('Material Type');
+    if (!formTaxClass) missingFields.push('Tax Class');
+    if (!formDescription.trim()) missingFields.push('Short Description');
+    if (!formDetails.trim()) missingFields.push('Full Description & Fabric Details');
+    if (!formCareInstructions.trim()) missingFields.push('Care Instructions');
+    if (!formPrice || isNaN(Number(formPrice))) missingFields.push('Price (INR)');
+    if (!formCompareAtPrice || isNaN(Number(formCompareAtPrice))) missingFields.push('Discounted / Compare At Price');
+    if (!formFabric.trim()) missingFields.push('Fabric Material Specifications');
+    if (formSizes.length === 0) missingFields.push('Available Sizes');
 
     const totalImages = formImages.length + selectedFiles.length;
-    if (totalImages < 1) {
-      showToast('At least 1 product image is required (minimum 1, maximum 6).');
+    if (totalImages < 1) missingFields.push('Product Media Images');
+
+    if (missingFields.length > 0) {
+      showToast(`Please fill in these required fields before creating the product: ${missingFields.join(', ')}.`);
       return;
     }
 
@@ -1940,7 +1957,11 @@ export const AdminPage: React.FC = () => {
         'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=800'
       ];
 
-      if (formCollection || formProductType || formProductSubType || formMaterialType) {
+      // Collection/Product Type/Material Type are all required above now,
+      // so this always has something to check — still worth a dedicated
+      // call (rather than folding into missingFields) since it validates
+      // compatibility between the chosen values, not just presence.
+      {
         const taxonomyCheck = validateProductTaxonomy({
           collection: formCollection || undefined,
           productType: formProductType || undefined,
@@ -3270,7 +3291,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">URL Slug (SEO Permalink)</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">URL Slug (SEO Permalink) *</label>
                         <input
                           type="text"
                           value={formSlug}
@@ -3312,7 +3333,7 @@ export const AdminPage: React.FC = () => {
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Fit Profile</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Fit Profile *</label>
                           <select
                             value={formFit}
                             onChange={(e) => setFormFit(e.target.value)}
@@ -3338,7 +3359,7 @@ export const AdminPage: React.FC = () => {
 
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Merchandising Collection</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Merchandising Collection *</label>
                             <select
                               value={formCollection}
                               onChange={(e) => handleCollectionChange(e.target.value)}
@@ -3352,7 +3373,7 @@ export const AdminPage: React.FC = () => {
                           </div>
 
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Type</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Type *</label>
                             <select
                               value={formProductType}
                               onChange={(e) => handleProductTypeChange(e.target.value)}
@@ -3368,7 +3389,7 @@ export const AdminPage: React.FC = () => {
 
                         {getAvailableSubTypesForProductType(formProductType).length > 0 && (
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Sub-Type (Optional)</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Sub-Type *</label>
                             <select
                               value={formProductSubType}
                               onChange={(e) => setFormProductSubType(e.target.value)}
@@ -3383,7 +3404,7 @@ export const AdminPage: React.FC = () => {
                         )}
 
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Material Type</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Material Type *</label>
                           <select
                             value={formMaterialType}
                             onChange={(e) => setFormMaterialType(e.target.value)}
@@ -3415,7 +3436,7 @@ export const AdminPage: React.FC = () => {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-600 block">Tax Class (tax_class)</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-600 block">Tax Class (tax_class) *</label>
                           <select
                             value={formTaxClass}
                             onChange={(e) => setFormTaxClass(e.target.value)}
@@ -3498,7 +3519,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Full Description & Fabric details (One per line)</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Full Description & Fabric details (One per line) *</label>
                         <textarea
                           rows={4}
                           value={formDetails}
@@ -3509,7 +3530,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Care Instructions (One per line)</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Care Instructions (One per line) *</label>
                         <textarea
                           rows={3}
                           value={formCareInstructions}
@@ -3539,7 +3560,7 @@ export const AdminPage: React.FC = () => {
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Discounted / Compare At Price (INR)</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Discounted / Compare At Price (INR) *</label>
                           <input
                             type="number"
                             min="0"
@@ -3554,7 +3575,7 @@ export const AdminPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Fabric Material specifications</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Fabric Material specifications *</label>
                         <input
                           type="text"
                           value={formFabric}
@@ -3713,7 +3734,7 @@ export const AdminPage: React.FC = () => {
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Color Palette Accent Hex</label>
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Color Palette Accent Hex *</label>
                           <div className="flex gap-2">
                             <input
                               type="color"
@@ -3736,7 +3757,7 @@ export const AdminPage: React.FC = () => {
                       {formCategory === 'tops-shirts' && (
                         <div className="grid grid-cols-2 gap-4 border border-[#E5D2BC]/10 p-3 rounded-lg bg-stone-50">
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Collar Style</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Collar Style *</label>
                             <input
                               type="text"
                               value={formCollar}
@@ -3746,7 +3767,7 @@ export const AdminPage: React.FC = () => {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Sleeve Cut</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Sleeve Cut *</label>
                             <input
                               type="text"
                               value={formSleeve}
