@@ -91,6 +91,7 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  arrayUnion,
   ref,
   uploadBytes,
   getDownloadURL,
@@ -2261,6 +2262,15 @@ export const AdminPage: React.FC = () => {
       } else {
         try {
           await deleteDoc(doc(db, 'products', productId));
+          // deleteDoc() above silently no-ops (never throws) for a product
+          // id that was never actually written to Firestore — every seed
+          // product in src/data.ts. Without this, "deleting" one of those
+          // showed this exact success toast while removing nothing, and it
+          // reappeared on the very next refresh. Recording the id here
+          // centrally (not just in this browser's localStorage) is what
+          // refreshProducts' own merge checks to keep it gone for good, for
+          // every admin and visitor, on reload.
+          await setDoc(doc(db, 'catalog_meta', 'decommissioned_static_products'), { ids: arrayUnion(productId) }, { merge: true });
           showToast(`Product "${productName}" deleted successfully.`);
           await refreshProducts();
         } catch (err: any) {

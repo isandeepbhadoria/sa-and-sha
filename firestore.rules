@@ -47,6 +47,21 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(productId);
     }
 
+    // Holds decommissioned_static_products: { ids: string[] } — permanent,
+    // centrally-stored record of which hard-coded src/data.ts product ids
+    // an admin has deleted. deleteDoc() on a product id that was never
+    // actually written to Firestore (every seed product in src/data.ts)
+    // silently no-ops instead of throwing, so without this, "deleting" one
+    // showed a success toast but the static entry just got merged back in
+    // on the very next refresh — and only in the browser that did the
+    // delete, if it had instead fallen back to localStorage. Public read:
+    // every visitor's own product list merge (ShopContext.refreshProducts)
+    // needs to filter against it, not just the admin's.
+    match /catalog_meta/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Category Master — admin-editable Collection/Product Type/Sub-Type
     // hierarchy (see src/server/categoryHelpers.ts). Public read so the
     // storefront and the public GET /api/categories endpoint can render

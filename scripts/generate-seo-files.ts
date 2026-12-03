@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore, collection, getDocs } from "firebase/firestore";
+import { getFirestore, collection, getDocs, doc, getDoc } from "firebase/firestore";
 import { products as staticProducts } from "../src/data";
 
 // Firebase Configuration setup — set these via env or firebase-applet-config.json
@@ -53,10 +53,29 @@ async function fetchPublishedProducts(): Promise<any[]> {
   }
 }
 
+// AdminPage's handleDeleteProduct writes a deleted hard-coded src/data.ts
+// product's id here (catalog_meta/decommissioned_static_products) — see
+// that file's own comment for why. Without filtering against it too, a
+// product an admin deleted kept reappearing in the sitemap even after it
+// stopped showing anywhere in the live site's own product lists.
+async function fetchDecommissionedStaticProductIds(): Promise<Set<string>> {
+  try {
+    const snap = await getDoc(doc(db, "catalog_meta", "decommissioned_static_products"));
+    const ids = snap.exists() ? (snap.data().ids as string[] | undefined) : undefined;
+    return new Set(ids || []);
+  } catch (err) {
+    console.warn("SEO WARNING: Could not fetch decommissioned static product IDs:", err instanceof Error ? err.message : err);
+    return new Set();
+  }
+}
+
 async function getAllProducts() {
-  const dbProducts = await fetchPublishedProducts();
-  const staticPublished = staticProducts.filter(p => p.status !== 'draft');
-  
+  const [dbProducts, decommissionedIds] = await Promise.all([
+    fetchPublishedProducts(),
+    fetchDecommissionedStaticProductIds(),
+  ]);
+  const staticPublished = staticProducts.filter(p => p.status !== 'draft' && !decommissionedIds.has(p.id));
+
   const merged: any[] = [...dbProducts];
   let duplicatesRemoved = 0;
 

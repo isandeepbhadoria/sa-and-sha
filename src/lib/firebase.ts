@@ -20,7 +20,8 @@ import {
   deleteDoc,
   query,
   where,
-  orderBy
+  orderBy,
+  arrayUnion
 } from 'firebase/firestore';
 import { 
   getStorage, 
@@ -114,9 +115,10 @@ export {
   setDoc, 
   updateDoc, 
   deleteDoc, 
-  query, 
-  where, 
+  query,
+  where,
   orderBy,
+  arrayUnion,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,

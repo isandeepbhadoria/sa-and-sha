@@ -380,6 +380,26 @@ async function fetchPublishedProducts(): Promise<any[]> {
   }
 }
 
+// AdminPage's handleDeleteProduct writes a deleted hard-coded src/data.ts
+// product's id here (catalog_meta/decommissioned_static_products) because
+// deleteDoc() on that id silently no-ops (it was never a real Firestore
+// doc) instead of throwing — nothing else would ever learn it was
+// "deleted". Without filtering staticPublished against this list too, a
+// deleted static product's own URL kept resolving live here (so it stayed
+// crawlable/shareable/in the sitemap) even once ShopContext's own client-
+// side merge had already stopped showing it in any product list.
+async function fetchDecommissionedStaticProductIds(): Promise<Set<string>> {
+  try {
+    const adminDb = getAdminDb();
+    const snap = await adminDb.collection("catalog_meta").doc("decommissioned_static_products").get();
+    const ids = snap.exists ? (snap.data()?.ids as string[] | undefined) : undefined;
+    return new Set(ids || []);
+  } catch (err) {
+    console.warn("[CATALOG] Failed to fetch decommissioned static product IDs:", err);
+    return new Set();
+  }
+}
+
 let cachedProductsList: any[] = [];
 let lastProductFetchTime = 0;
 const PRODUCT_CACHE_TTL_MS = 30 * 1000; // 30 seconds cache
@@ -391,9 +411,16 @@ async function getAllProductsCached(forceRefresh = false): Promise<any[]> {
   }
 
   try {
-    const dbProducts = await fetchPublishedProducts();
+    const [dbProducts, decommissionedIds] = await Promise.all([
+      fetchPublishedProducts(),
+      fetchDecommissionedStaticProductIds(),
+    ]);
 
-    const staticPublished = staticProducts.filter((p: any) => p.status !== 'draft' && p.status !== 'disabled' && p.status !== 'unpublished' && p.status !== 'archived' && !p.isDecommissioned);
+    const staticPublished = staticProducts.filter(
+      (p: any) =>
+        p.status !== 'draft' && p.status !== 'disabled' && p.status !== 'unpublished' && p.status !== 'archived' &&
+        !p.isDecommissioned && !decommissionedIds.has(p.id),
+    );
     const merged = [...dbProducts];
     for (const sp of staticPublished) {
       if (!merged.some((p: any) => p.id === sp.id)) {

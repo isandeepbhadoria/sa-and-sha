@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Product, CartItem } from '../types';
-import { db, collection, getDocs, handleFirestoreError, OperationType } from '../lib/firebase';
+import { db, collection, getDocs, getDoc, doc, handleFirestoreError, OperationType } from '../lib/firebase';
 import { products as staticProducts } from '../data';
 import { isSizeOutOfStock } from '../utils/stockHelpers';
 import { refreshCategoryMaster } from '../config/categoryStore';
@@ -59,11 +59,30 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const localCustom = localStorage.getItem('kora_custom_products');
       const customProducts: Product[] = localCustom ? JSON.parse(localCustom) : [];
 
-      // 2. Load locally deleted product IDs
+      // 2. Load locally deleted product IDs (this browser only — see #3
+      // below for the centrally-stored record every browser honors)
       const localDeleted = localStorage.getItem('kora_deleted_products');
       const deletedIds: string[] = localDeleted ? JSON.parse(localDeleted) : [];
 
-      // 3. Merge products preferring: localCustom > fetched > static
+      // 3. Load centrally-decommissioned static product IDs — written by
+      // AdminPage's handleDeleteProduct via catalog_meta/
+      // decommissioned_static_products. Needed specifically because
+      // deleteDoc() on a product id that was never actually written to
+      // Firestore (every seed product in src/data.ts) silently no-ops
+      // instead of throwing, so nothing else here would ever learn that
+      // product was "deleted" — this is what keeps it gone on reload, for
+      // every visitor, not just the admin's own browser.
+      try {
+        const decommissionedSnap = await getDoc(doc(db, 'catalog_meta', 'decommissioned_static_products'));
+        const decommissionedIds: string[] = decommissionedSnap.exists() ? (decommissionedSnap.data().ids || []) : [];
+        for (const id of decommissionedIds) {
+          if (!deletedIds.includes(id)) deletedIds.push(id);
+        }
+      } catch (metaErr) {
+        console.warn('Failed to fetch centrally-decommissioned product IDs:', metaErr);
+      }
+
+      // 4. Merge products preferring: localCustom > fetched > static
       const merged = [
         ...staticProducts.filter(p => 
           !fetched.some(f => f.id === p.id) && 
