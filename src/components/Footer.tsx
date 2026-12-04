@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Instagram, Facebook, Mail, ShieldCheck } from 'lucide-react';
 import { SaAndShaLogo } from './SaAndShaLogo';
+import { PaymentBadges } from './PaymentBadges';
 import { useCookieConsent } from '../context/CookieConsentContext';
 
 export const Footer: React.FC = () => {
@@ -235,13 +236,7 @@ export const Footer: React.FC = () => {
           </div>
           
           {/* Payment Badges */}
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-1 rounded bg-[#FBF6EE]/10 border border-white/5 font-semibold text-[9px] tracking-widest uppercase">VISA</span>
-            <span className="px-2 py-1 rounded bg-[#FBF6EE]/10 border border-white/5 font-semibold text-[9px] tracking-widest uppercase">MASTERCARD</span>
-            <span className="px-2 py-1 rounded bg-[#FBF6EE]/10 border border-white/5 font-semibold text-[9px] tracking-widest uppercase">AMEX</span>
-            <span className="px-2 py-1 rounded bg-[#FBF6EE]/10 border border-white/5 font-semibold text-[9px] tracking-widest uppercase">UPI</span>
-            <span className="px-2 py-1 rounded bg-[#FBF6EE]/10 border border-white/5 font-semibold text-[9px] tracking-widest uppercase">COD</span>
-          </div>
+          <PaymentBadges />
         </div>
 
       </div>
