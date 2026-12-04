@@ -14,7 +14,9 @@ import {
   AlertCircle,
   Eye,
   ExternalLink,
-  RefreshCw
+  RefreshCw,
+  LayoutGrid,
+  RotateCcw
 } from "lucide-react";
 import {
   HeroSlide,
@@ -23,16 +25,22 @@ import {
   BestOfInstagramConfig,
   ReelMediaItem,
   InstaReelsConfig,
+  CategoryTileImage,
+  CategoryTilesConfig,
   HomepageMediaPayload,
   HERO_CANONICAL_WIDTH,
   HERO_CANONICAL_HEIGHT,
   INSTAGRAM_CANONICAL_WIDTH,
   INSTAGRAM_CANONICAL_HEIGHT,
+  CATEGORY_TILE_MIN_WIDTH,
+  CATEGORY_TILE_MIN_HEIGHT,
   DEFAULT_FALLBACK_HERO_SLIDES,
   DEFAULT_HERO_SLIDER_SETTINGS,
   DEFAULT_FALLBACK_INSTAGRAM_ITEMS,
-  DEFAULT_FALLBACK_REEL_ITEMS
+  DEFAULT_FALLBACK_REEL_ITEMS,
+  DEFAULT_FALLBACK_CATEGORY_TILES
 } from "../../types/homepageMedia";
+import { CATEGORY_TILE_DEFAULTS } from "../../config/categoryTileDefaults";
 import { auth } from "../../lib/firebase";
 
 interface HomepageMediaAdminProps {
@@ -40,7 +48,7 @@ interface HomepageMediaAdminProps {
 }
 
 export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdminAuthToken }) => {
-  const [activeSubTab, setActiveSubTab] = useState<"hero" | "instagram" | "reels">("hero");
+  const [activeSubTab, setActiveSubTab] = useState<"hero" | "instagram" | "reels" | "categoryTiles">("hero");
 
   // State
   const [heroConfig, setHeroConfig] = useState<HeroSliderConfig>({
@@ -58,6 +66,12 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
 
   const [reelsConfig, setReelsConfig] = useState<InstaReelsConfig>({
     items: DEFAULT_FALLBACK_REEL_ITEMS,
+    updatedAt: new Date().toISOString(),
+    updatedBy: "system"
+  });
+
+  const [categoryTilesConfig, setCategoryTilesConfig] = useState<CategoryTilesConfig>({
+    items: DEFAULT_FALLBACK_CATEGORY_TILES,
     updatedAt: new Date().toISOString(),
     updatedBy: "system"
   });
@@ -104,6 +118,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
         if (payload.hero) setHeroConfig(payload.hero);
         if (payload.instagram) setInstagramConfig(payload.instagram);
         if (payload.reels) setReelsConfig(payload.reels);
+        if (payload.categoryTiles) setCategoryTilesConfig(payload.categoryTiles);
       }
     } catch (err: any) {
       console.warn("Could not fetch admin media config, using defaults:", err.message);
@@ -130,7 +145,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
 
   const handleFileUpload = async (
     file: File,
-    targetSection: "hero" | "instagram" | "reel_video" | "reel_poster",
+    targetSection: "hero" | "instagram" | "reel_video" | "reel_poster" | "category_tile",
     slideOrItemId: string,
     onSuccess: (url: string, width?: number, height?: number, size?: number, storagePath?: string) => void
   ) => {
@@ -147,7 +162,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
     }
 
     // 2. Client-side dimension validation for images
-    if (targetSection === "hero" || targetSection === "instagram" || targetSection === "reel_poster") {
+    if (targetSection === "hero" || targetSection === "instagram" || targetSection === "reel_poster" || targetSection === "category_tile") {
       const allowedMimes = ["image/jpeg", "image/png", "image/webp"];
       if (!allowedMimes.includes(file.type)) {
         const err = "Invalid image format. Only JPG, PNG, and WEBP are supported.";
@@ -176,6 +191,13 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
           const expectedRatio = INSTAGRAM_CANONICAL_WIDTH / INSTAGRAM_CANONICAL_HEIGHT; // 0.8
           if (Math.abs(ratio - expectedRatio) > 0.05 && !(width === 1080 && height === 1350)) {
             const err = `Instagram images must be 1080 × 1350 px (4:5 ratio). Your image is ${width} × ${height}px.`;
+            setUploadErrors((prev) => ({ ...prev, [slideOrItemId]: err }));
+            notify("error", err);
+            return;
+          }
+        } else if (targetSection === "category_tile") {
+          if (width < CATEGORY_TILE_MIN_WIDTH || height < CATEGORY_TILE_MIN_HEIGHT) {
+            const err = `Category tile images must be at least ${CATEGORY_TILE_MIN_WIDTH} × ${CATEGORY_TILE_MIN_HEIGHT}px. Your image is ${width} × ${height}px.`;
             setUploadErrors((prev) => ({ ...prev, [slideOrItemId]: err }));
             notify("error", err);
             return;
@@ -331,6 +353,32 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
     }
   };
 
+  const saveCategoryTiles = async () => {
+    setIsSaving(true);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/homepage-media/category-tiles", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(categoryTilesConfig)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to save Category Tiles configuration.");
+      }
+      setCategoryTilesConfig(data.data);
+      notify("success", "Category tile photos updated and published to storefront.");
+    } catch (err: any) {
+      notify("error", err.message || "Error saving Category Tiles configuration.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Resolves a fixed category's current photo: CMS override if uploaded, else its placeholder.
+  const resolveCategoryTileImage = (categoryId: string): CategoryTileImage | undefined =>
+    categoryTilesConfig.items.find((it) => it.id === categoryId);
+
   return (
     <div className="space-y-6" id="admin-homepage-media-cms">
       {/* Top Banner */}
@@ -420,6 +468,19 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
         >
           <Film className="w-4 h-4" />
           <span>Insta Reels ({reelsConfig.items.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab("categoryTiles")}
+          id="media-subtab-categoryTiles"
+          className={`py-3 px-5 text-xs font-bold uppercase tracking-wider border-b-2 flex items-center gap-2 transition-all cursor-pointer ${
+            activeSubTab === "categoryTiles"
+              ? "border-[#B08D57] text-[#B08D57]"
+              : "border-transparent text-stone-500 hover:text-stone-800"
+          }`}
+        >
+          <LayoutGrid className="w-4 h-4" />
+          <span>Category Tiles ({CATEGORY_TILE_DEFAULTS.length})</span>
         </button>
       </div>
 
@@ -1595,6 +1656,132 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
             >
               <Save className="w-4 h-4" />
               <span>{isSaving ? "Saving..." : "Save Reels Changes"}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* 4. CATEGORY TILES SUBSECTION */}
+      {/* ==================================================================== */}
+      {activeSubTab === "categoryTiles" && (
+        <div className="space-y-6">
+          <div className="bg-white p-5 rounded-lg border border-stone-200 shadow-xs">
+            <h3 className="font-serif text-lg font-bold text-[#2A211C]">
+              Shop by Category Tiles
+            </h3>
+            <p className="text-xs text-stone-600 font-sans mt-0.5">
+              These {CATEGORY_TILE_DEFAULTS.length} categories mirror your catalog taxonomy and can't be added, removed, or
+              relinked here — only each tile's photo. Any category left untouched keeps its default placeholder photo.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {CATEGORY_TILE_DEFAULTS.map((def) => {
+              const override = resolveCategoryTileImage(def.id);
+              const currentImage = override?.image || def.defaultImage;
+              const error = uploadErrors[def.id];
+              return (
+                <div
+                  key={def.id}
+                  id={`category-tile-admin-card-${def.id}`}
+                  className="bg-white rounded-lg border border-stone-200 p-4 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between border-b border-stone-100 pb-2.5">
+                    <div>
+                      <span className="font-sans font-bold text-xs text-[#2A211C] block">
+                        {def.name}
+                      </span>
+                      <span className="text-[10px] text-stone-500 font-sans">{def.subtitle}</span>
+                    </div>
+                    {override && (
+                      <button
+                        onClick={() => {
+                          setCategoryTilesConfig((prev) => ({
+                            ...prev,
+                            items: prev.items.filter((it) => it.id !== def.id)
+                          }));
+                        }}
+                        title="Reset to default photo"
+                        className="p-1 rounded hover:bg-stone-100 text-stone-600 cursor-pointer flex items-center gap-1 text-[10px] font-bold uppercase"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {error && (
+                    <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded">
+                      {error}
+                    </div>
+                  )}
+
+                  <div className="aspect-[4/5] w-full rounded overflow-hidden bg-stone-100 border border-stone-200">
+                    <img
+                      src={currentImage}
+                      alt={def.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </div>
+                  <div className="text-[10px] text-center text-stone-600 font-mono">
+                    {override?.width && override?.height
+                      ? `${override.width} × ${override.height}`
+                      : "Default photo"}
+                  </div>
+
+                  <label className="w-full py-1.5 px-2 border border-dashed border-stone-300 hover:border-[#B08D57] rounded text-[10px] font-bold text-stone-700 bg-stone-50 hover:bg-[#FAF7F2] transition-colors flex items-center justify-center gap-1 cursor-pointer">
+                    <Upload className="w-3 h-3" />
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          handleFileUpload(
+                            e.target.files[0],
+                            "category_tile",
+                            def.id,
+                            (newUrl, w, h, size, sPath) => {
+                              setCategoryTilesConfig((prev) => {
+                                const now = new Date().toISOString();
+                                const existingIdx = prev.items.findIndex((it) => it.id === def.id);
+                                const newItem: CategoryTileImage = {
+                                  id: def.id,
+                                  image: newUrl,
+                                  storagePath: sPath,
+                                  width: w,
+                                  height: h,
+                                  fileSize: size,
+                                  updatedAt: now
+                                };
+                                const items =
+                                  existingIdx >= 0
+                                    ? prev.items.map((it, i) => (i === existingIdx ? newItem : it))
+                                    : [...prev.items, newItem];
+                                return { ...prev, items };
+                              });
+                            }
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex justify-end pt-4">
+            <button
+              onClick={saveCategoryTiles}
+              disabled={isSaving}
+              id="category-tiles-save-btn"
+              className="px-6 py-3 rounded bg-[#B08D57] hover:bg-[#A04E2E] text-white font-sans text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-2 cursor-pointer shadow-md"
+            >
+              <Save className="w-4 h-4" />
+              <span>{isSaving ? "Saving..." : "Save Category Tile Changes"}</span>
             </button>
           </div>
         </div>

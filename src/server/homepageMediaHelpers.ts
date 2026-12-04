@@ -14,6 +14,8 @@ import {
   BestOfInstagramConfig,
   ReelMediaItem,
   InstaReelsConfig,
+  CategoryTileImage,
+  CategoryTilesConfig,
   HomepageMediaPayload,
   PublicHomepageMediaPayload,
   HERO_CANONICAL_WIDTH,
@@ -22,11 +24,15 @@ import {
   INSTAGRAM_CANONICAL_HEIGHT,
   REEL_POSTER_CANONICAL_WIDTH,
   REEL_POSTER_CANONICAL_HEIGHT,
+  CATEGORY_TILE_MIN_WIDTH,
+  CATEGORY_TILE_MIN_HEIGHT,
   DEFAULT_FALLBACK_HERO_SLIDES,
   DEFAULT_HERO_SLIDER_SETTINGS,
   DEFAULT_FALLBACK_INSTAGRAM_ITEMS,
-  DEFAULT_FALLBACK_REEL_ITEMS
+  DEFAULT_FALLBACK_REEL_ITEMS,
+  DEFAULT_FALLBACK_CATEGORY_TILES
 } from "../types/homepageMedia";
+import { CATEGORY_TILE_DEFAULTS } from "../config/categoryTileDefaults";
 
 /**
  * Sanitizes redirect URLs to prevent XSS and malicious protocols.
@@ -261,6 +267,68 @@ export function validateReelsConfig(config: Partial<InstaReelsConfig>): { valid:
   return { valid: true };
 }
 
+const CATEGORY_TILE_IDS = new Set(CATEGORY_TILE_DEFAULTS.map((t) => t.id));
+
+/**
+ * Validates a single Category Tile image override. Unlike Hero/Instagram/Reels,
+ * `id` must match one of the fixed CATEGORY_TILE_DEFAULTS slots — this CMS section
+ * can only swap a photo, never add/remove/rename a category.
+ */
+export function validateCategoryTileItem(item: Partial<CategoryTileImage>): { valid: boolean; error?: string } {
+  if (!item || typeof item !== "object") {
+    return { valid: false, error: "Invalid category tile payload." };
+  }
+
+  if (!item.id || typeof item.id !== "string" || !CATEGORY_TILE_IDS.has(item.id)) {
+    return { valid: false, error: `Unknown category tile id "${item.id}".` };
+  }
+
+  if (!item.image || typeof item.image !== "string" || !item.image.trim()) {
+    return { valid: false, error: "Category tile image URL is required." };
+  }
+
+  if (item.width !== undefined && item.height !== undefined) {
+    const width = Number(item.width);
+    const height = Number(item.height);
+    if (width < CATEGORY_TILE_MIN_WIDTH || height < CATEGORY_TILE_MIN_HEIGHT) {
+      return {
+        valid: false,
+        error: `Category tile images must be at least ${CATEGORY_TILE_MIN_WIDTH} × ${CATEGORY_TILE_MIN_HEIGHT}px. Your image is ${width} × ${height}px.`
+      };
+    }
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Validates Category Tiles configuration: at most one override per fixed category id.
+ */
+export function validateCategoryTilesConfig(config: Partial<CategoryTilesConfig>): { valid: boolean; error?: string } {
+  if (!config || !Array.isArray(config.items)) {
+    return { valid: false, error: "Category Tiles configuration must contain an items array." };
+  }
+
+  if (config.items.length > CATEGORY_TILE_DEFAULTS.length) {
+    return { valid: false, error: `Category Tiles configuration cannot exceed ${CATEGORY_TILE_DEFAULTS.length} items.` };
+  }
+
+  const seenIds = new Set<string>();
+  for (let i = 0; i < config.items.length; i++) {
+    const check = validateCategoryTileItem(config.items[i]);
+    if (!check.valid) {
+      return { valid: false, error: `Item #${i + 1}: ${check.error}` };
+    }
+    const id = config.items[i].id as string;
+    if (seenIds.has(id)) {
+      return { valid: false, error: `Duplicate category tile id "${id}".` };
+    }
+    seenIds.add(id);
+  }
+
+  return { valid: true };
+}
+
 /**
  * Fast binary image dimension and magic bytes parser for Node.js Buffers.
  * Supports PNG, JPEG, WEBP without native C++ compilation or external dependencies.
@@ -353,7 +421,7 @@ export function parseImageDimensionsFromBuffer(buffer: Buffer): { width: number;
 export function inspectAndValidateMediaUpload(
   buffer: Buffer,
   declaredMimeType: string,
-  targetSection: "hero" | "instagram" | "reel_video" | "reel_poster"
+  targetSection: "hero" | "instagram" | "reel_video" | "reel_poster" | "category_tile"
 ): { valid: boolean; error?: string; dimensions?: { width: number; height: number }; mimeType?: string } {
   if (!buffer || buffer.length === 0) {
     return { valid: false, error: "Empty file received." };
@@ -415,6 +483,14 @@ export function inspectAndValidateMediaUpload(
         error: `Reel poster images must be 1080 × 1920 px (9:16 ratio). Your image is ${width} × ${height}px.`
       };
     }
+  } else if (targetSection === "category_tile") {
+    // Rendered with object-cover (crop-tolerant) — only enforce a sane minimum, no exact ratio.
+    if (width < CATEGORY_TILE_MIN_WIDTH || height < CATEGORY_TILE_MIN_HEIGHT) {
+      return {
+        valid: false,
+        error: `Category tile images must be at least ${CATEGORY_TILE_MIN_WIDTH} × ${CATEGORY_TILE_MIN_HEIGHT}px. Your image is ${width} × ${height}px.`
+      };
+    }
   }
 
   return {
@@ -434,7 +510,7 @@ export function inspectAndValidateMediaUpload(
  */
 export async function saveBufferToCloudStorage(
   buffer: Buffer,
-  targetSection: "hero" | "instagram" | "reel_poster" | "reel_video",
+  targetSection: "hero" | "instagram" | "reel_poster" | "reel_video" | "category_tile",
   extension: string,
   mimeType: string
 ): Promise<{ url: string; storagePath: string; fileSize: number }> {
@@ -443,7 +519,8 @@ export async function saveBufferToCloudStorage(
     hero: "homepage-media/hero",
     instagram: "homepage-media/instagram",
     reel_poster: "homepage-media/reel-posters",
-    reel_video: "homepage-media/reels"
+    reel_video: "homepage-media/reels",
+    category_tile: "homepage-media/category-tiles"
   };
   const folder = folderMap[targetSection] || "homepage-media/misc";
   const filename = `${targetSection}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}.${extension}`;
@@ -513,7 +590,7 @@ export function createCloudVideoStreamWriter(
  */
 export async function saveUploadedMedia(
   buffer: Buffer,
-  targetSection: "hero" | "instagram" | "reel_poster" | "reel_video",
+  targetSection: "hero" | "instagram" | "reel_poster" | "reel_video" | "category_tile",
   extension: string,
   mimeType: string
 ): Promise<{ url: string; storagePath: string; fileSize: number }> {
@@ -580,10 +657,11 @@ export async function cleanupOrphanedStorageMedia(
   if (candidatePaths.length === 0) return;
 
   try {
-    const [heroDoc, instaDoc, reelsDoc] = await Promise.all([
+    const [heroDoc, instaDoc, reelsDoc, categoryTilesDoc] = await Promise.all([
       adminDb.collection("homepage_media").doc("hero_slider").get(),
       adminDb.collection("homepage_media").doc("best_of_instagram").get(),
-      adminDb.collection("homepage_media").doc("insta_reels").get()
+      adminDb.collection("homepage_media").doc("insta_reels").get(),
+      adminDb.collection("homepage_media").doc("category_tiles").get()
     ]);
 
     const activePaths = new Set<string>();
@@ -602,6 +680,11 @@ export async function cleanupOrphanedStorageMedia(
       (reelsDoc.data()?.items || []).forEach((r: any) => {
         if (r.videoStoragePath) activePaths.add(r.videoStoragePath);
         if (r.posterStoragePath) activePaths.add(r.posterStoragePath);
+      });
+    }
+    if (categoryTilesDoc.exists) {
+      (categoryTilesDoc.data()?.items || []).forEach((it: any) => {
+        if (it.storagePath) activePaths.add(it.storagePath);
       });
     }
 
@@ -641,6 +724,10 @@ export async function getPublicHomepageMedia(adminDb: any): Promise<PublicHomepa
     reels: {
       items: [],
       updatedAt: new Date().toISOString()
+    },
+    categoryTiles: {
+      items: [],
+      updatedAt: new Date().toISOString()
     }
   };
 
@@ -650,6 +737,7 @@ export async function getPublicHomepageMedia(adminDb: any): Promise<PublicHomepa
     const heroDoc = await adminDb.collection("homepage_media").doc("hero_slider").get();
     const instaDoc = await adminDb.collection("homepage_media").doc("best_of_instagram").get();
     const reelsDoc = await adminDb.collection("homepage_media").doc("insta_reels").get();
+    const categoryTilesDoc = await adminDb.collection("homepage_media").doc("category_tiles").get();
 
     let hero = fallbackPayload.hero;
     if (heroDoc.exists) {
@@ -719,7 +807,22 @@ export async function getPublicHomepageMedia(adminDb: any): Promise<PublicHomepa
       };
     }
 
-    return { hero, instagram, reels };
+    let categoryTiles = fallbackPayload.categoryTiles;
+    if (categoryTilesDoc.exists) {
+      const data = categoryTilesDoc.data();
+      const rawItems: any[] = Array.isArray(data.items) ? data.items : [];
+      const publicItems = rawItems.map((item) => {
+        const { storagePath, ...publicItem } = item;
+        return publicItem;
+      });
+
+      categoryTiles = {
+        items: publicItems,
+        updatedAt: data.updatedAt || new Date().toISOString()
+      };
+    }
+
+    return { hero, instagram, reels, categoryTiles };
   } catch (err) {
     console.error("[HOMEPAGE MEDIA] Error fetching public media from Firestore:", err);
     return fallbackPayload;
@@ -747,6 +850,11 @@ export async function getAdminHomepageMedia(adminDb: any): Promise<HomepageMedia
       items: [],
       updatedAt: new Date().toISOString(),
       updatedBy: "system_default"
+    },
+    categoryTiles: {
+      items: DEFAULT_FALLBACK_CATEGORY_TILES,
+      updatedAt: new Date().toISOString(),
+      updatedBy: "system_default"
     }
   };
 
@@ -756,6 +864,7 @@ export async function getAdminHomepageMedia(adminDb: any): Promise<HomepageMedia
     const heroDoc = await adminDb.collection("homepage_media").doc("hero_slider").get();
     const instaDoc = await adminDb.collection("homepage_media").doc("best_of_instagram").get();
     const reelsDoc = await adminDb.collection("homepage_media").doc("insta_reels").get();
+    const categoryTilesDoc = await adminDb.collection("homepage_media").doc("category_tiles").get();
 
     const hero: HeroSliderConfig = heroDoc.exists
       ? {
@@ -785,7 +894,15 @@ export async function getAdminHomepageMedia(adminDb: any): Promise<HomepageMedia
         }
       : defaultMedia.reels;
 
-    return { hero, instagram, reels };
+    const categoryTiles: CategoryTilesConfig = categoryTilesDoc.exists
+      ? {
+          items: categoryTilesDoc.data()?.items || [],
+          updatedAt: categoryTilesDoc.data()?.updatedAt || new Date().toISOString(),
+          updatedBy: categoryTilesDoc.data()?.updatedBy || "admin"
+        }
+      : defaultMedia.categoryTiles;
+
+    return { hero, instagram, reels, categoryTiles };
   } catch (err) {
     console.error("[HOMEPAGE MEDIA] Error fetching admin media from Firestore:", err);
     return defaultMedia;
@@ -973,6 +1090,59 @@ export async function saveInstaReelsConfig(
   const newPaths = normalizedItems.flatMap((r) => [r.videoStoragePath, r.posterStoragePath]).filter(Boolean) as string[];
   cleanupOrphanedStorageMedia(adminDb, previousPaths, newPaths).catch((err) => {
     console.warn("[HOMEPAGE MEDIA] Reels storage cleanup warning:", err.message);
+  });
+
+  return { success: true, config: payloadToStore };
+}
+
+/**
+ * Saves Category Tiles configuration to Firestore with audit log and orphaned storage cleanup.
+ * Only overrides the fixed categories' photos — never adds/removes/renames a category.
+ */
+export async function saveCategoryTilesConfig(
+  adminDb: any,
+  config: CategoryTilesConfig,
+  adminEmail: string
+): Promise<{ success: boolean; error?: string; config?: CategoryTilesConfig }> {
+  const validation = validateCategoryTilesConfig(config);
+  if (!validation.valid) {
+    return { success: false, error: validation.error };
+  }
+
+  let previousPaths: string[] = [];
+  try {
+    const existingDoc = await adminDb.collection("homepage_media").doc("category_tiles").get();
+    if (existingDoc.exists) {
+      previousPaths = (existingDoc.data()?.items || [])
+        .map((it: any) => it.storagePath)
+        .filter(Boolean);
+    }
+  } catch (_e) {
+    // Non-blocking
+  }
+
+  const now = new Date().toISOString();
+  const normalizedItems: CategoryTileImage[] = config.items.map((item) => ({
+    id: item.id,
+    image: item.image,
+    storagePath: item.storagePath,
+    width: item.width,
+    height: item.height,
+    fileSize: item.fileSize,
+    updatedAt: now
+  }));
+
+  const payloadToStore: CategoryTilesConfig = {
+    items: normalizedItems,
+    updatedAt: now,
+    updatedBy: adminEmail
+  };
+
+  await adminDb.collection("homepage_media").doc("category_tiles").set(payloadToStore);
+
+  const newPaths = normalizedItems.map((it) => it.storagePath).filter(Boolean) as string[];
+  cleanupOrphanedStorageMedia(adminDb, previousPaths, newPaths).catch((err) => {
+    console.warn("[HOMEPAGE MEDIA] Category tiles storage cleanup warning:", err.message);
   });
 
   return { success: true, config: payloadToStore };

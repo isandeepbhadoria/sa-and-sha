@@ -64,6 +64,7 @@ import {
   saveHeroSliderConfig,
   saveBestOfInstagramConfig,
   saveInstaReelsConfig,
+  saveCategoryTilesConfig,
   inspectAndValidateMediaUpload,
   saveUploadedMedia,
   createCloudVideoStreamWriter,
@@ -15964,6 +15965,25 @@ Sitemap: https://www.sa-and-sha.com/sitemap.xml`;
     }
   });
 
+  // 5b. PUT /api/admin/homepage-media/category-tiles (Admin Write Category Tile photo overrides)
+  app.put("/api/admin/homepage-media/category-tiles", async (req, res) => {
+    try {
+      const adminAuth = await verifyAdminRequest(req);
+      if (!adminAuth.authorized) {
+        return res.status(401).json({ success: false, error: adminAuth.error || "Unauthorized admin access." });
+      }
+      const adminDb = getAdminDb();
+      const result = await saveCategoryTilesConfig(adminDb, req.body, adminAuth.email || "sales@sa-and-sha.com");
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.error });
+      }
+      return res.json({ success: true, data: result.config });
+    } catch (err: any) {
+      console.error("[HOMEPAGE MEDIA API] Category tiles save error:", err);
+      return res.status(500).json({ success: false, error: err.message || "Failed to save Category Tiles configuration" });
+    }
+  });
+
   // 6. POST /api/admin/homepage-media/upload (Durable Cloud Storage Streaming Multipart Upload)
   app.post("/api/admin/homepage-media/upload", async (req, res) => {
     try {
@@ -16168,7 +16188,7 @@ Sitemap: https://www.sa-and-sha.com/sitemap.xml`;
       // Also support JSON base64 for backwards-compatibility
       if (req.body && req.body.base64Data) {
         const { base64Data, declaredMimeType, targetSection } = req.body;
-        if (!["hero", "instagram", "reel_video", "reel_poster"].includes(targetSection)) {
+        if (!["hero", "instagram", "reel_video", "reel_poster", "category_tile"].includes(targetSection)) {
           return res.status(400).json({ success: false, error: "Invalid target section specified." });
         }
 

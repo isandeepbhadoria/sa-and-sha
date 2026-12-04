@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { products } from '../data';
 import {
@@ -18,58 +18,7 @@ import { HeroSlider } from '../components/homepage/HeroSlider';
 import { BestOfInstagram } from '../components/homepage/BestOfInstagram';
 import { InstaReels } from '../components/homepage/InstaReels';
 import { ProductCarouselShelf } from '../components/homepage/ProductCarouselShelf';
-
-const categoryTiles = [
-  {
-    name: 'Dresses',
-    subtitle: 'Day to Evening',
-    link: '/shop/product/dresses',
-    productTypeId: 'dresses',
-    image: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600&q=80',
-  },
-  {
-    name: 'Top & Shirts',
-    subtitle: 'Everyday Essentials',
-    link: '/shop/product/tops-shirts',
-    productTypeId: 'tops-shirts',
-    image: 'https://images.unsplash.com/photo-1551803091-e20673f15770?w=600&q=80',
-  },
-  {
-    name: 'Shorts & Skirts',
-    subtitle: 'Warm-Weather Silhouettes',
-    link: '/shop/product/shorts-skirts',
-    productTypeId: 'shorts-skirts',
-    image: 'https://images.unsplash.com/photo-1583496661160-fb5886a13d77?w=600&q=80',
-  },
-  {
-    name: 'Co-Ord Sets',
-    subtitle: 'Matching Duos',
-    link: '/shop/product/co-ord-sets',
-    productTypeId: 'co-ord-sets',
-    image: 'https://images.unsplash.com/photo-1614251056216-f748f76cd228?w=600&q=80',
-  },
-  {
-    name: 'Trousers',
-    subtitle: 'Tailored & Relaxed',
-    link: '/shop/product/trousers',
-    productTypeId: 'trousers',
-    image: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?w=600&q=80',
-  },
-  {
-    name: 'Jackets',
-    subtitle: 'Layers for Every Season',
-    link: '/shop/product/jackets',
-    productTypeId: 'jackets',
-    image: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=600&q=80',
-  },
-  {
-    name: 'Bags & Pouches',
-    subtitle: 'Finishing Touches',
-    link: '/shop/product/bags-pouches',
-    productTypeId: 'bags-pouches',
-    image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=600&q=80',
-  },
-];
+import { CATEGORY_TILE_DEFAULTS } from '../config/categoryTileDefaults';
 
 export const HomePage: React.FC = () => {
   useSEO({
@@ -109,14 +58,37 @@ export const HomePage: React.FC = () => {
 
   const navigate = useNavigate();
   const bestsellers = products.filter(p => p.bestseller).slice(0, 12);
+
+  // Category tile photos are admin-editable (Homepage Media CMS) — this just
+  // overrides `image` per category id when the admin has uploaded one;
+  // CATEGORY_TILE_DEFAULTS' own placeholder photo covers any category the
+  // admin hasn't touched yet, so the grid never shows a blank tile.
+  const [categoryImageOverrides, setCategoryImageOverrides] = useState<Record<string, string>>({});
+  useEffect(() => {
+    fetch('/api/homepage-media')
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        const items = data?.data?.categoryTiles?.items;
+        if (Array.isArray(items)) {
+          const overrides: Record<string, string> = {};
+          items.forEach((item: { id?: string; image?: string }) => {
+            if (item?.id && item?.image) overrides[item.id] = item.image;
+          });
+          setCategoryImageOverrides(overrides);
+        }
+      })
+      .catch(() => { /* keep placeholder photos */ });
+  }, []);
+
   const categoryTilesWithStatus = useMemo(() => {
-    return categoryTiles.map(tile => ({
+    return CATEGORY_TILE_DEFAULTS.map(tile => ({
       ...tile,
+      image: categoryImageOverrides[tile.id] || tile.defaultImage,
       isComingSoon: !products.some(
         p => p.productType === tile.productTypeId && p.status !== 'archived' && p.status !== 'draft' && !p.isDecommissioned
       )
     }));
-  }, []);
+  }, [categoryImageOverrides]);
   const newArrivals = products.filter(p => p.newArrival).slice(0, 12);
 
   const orgSchema = {

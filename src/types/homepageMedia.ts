@@ -87,10 +87,31 @@ export interface InstaReelsConfig {
   updatedBy: string;
 }
 
+// Category Master's fixed 7 category slots — the admin only ever changes
+// `image` for an existing id (see categoryTileDefaults.ts); there's no
+// add/remove/reorder here since the categories themselves are tied to the
+// real catalog taxonomy, not something this CMS owns.
+export interface CategoryTileImage {
+  id: string; // matches a CATEGORY_TILE_DEFAULTS entry's id
+  image: string;
+  storagePath?: string;
+  width?: number;
+  height?: number;
+  fileSize?: number;
+  updatedAt: string;
+}
+
+export interface CategoryTilesConfig {
+  items: CategoryTileImage[];
+  updatedAt: string;
+  updatedBy: string;
+}
+
 export interface HomepageMediaPayload {
   hero: HeroSliderConfig;
   instagram: BestOfInstagramConfig;
   reels: InstaReelsConfig;
+  categoryTiles: CategoryTilesConfig;
 }
 
 // Public storefront payload — stripped of admin audit details, updatedBy, internal storage paths
@@ -110,10 +131,16 @@ export interface PublicInstaReelsConfig {
   updatedAt: string;
 }
 
+export interface PublicCategoryTilesConfig {
+  items: Omit<CategoryTileImage, "storagePath">[];
+  updatedAt: string;
+}
+
 export interface PublicHomepageMediaPayload {
   hero: PublicHeroSliderConfig;
   instagram: PublicBestOfInstagramConfig;
   reels: PublicInstaReelsConfig;
+  categoryTiles: PublicCategoryTilesConfig;
 }
 
 // Canonical resolution standards
@@ -125,6 +152,11 @@ export const REEL_POSTER_CANONICAL_WIDTH = 1080;
 export const REEL_POSTER_CANONICAL_HEIGHT = 1920;
 export const REEL_RECOMMENDED_WIDTH = 1080;
 export const REEL_RECOMMENDED_HEIGHT = 1920;
+// Category tile photos render with object-cover (crop-tolerant), so unlike
+// Hero/Instagram/Reel-poster there's no exact canonical size to enforce —
+// just a sane floor so an accidental tiny/thumbnail upload gets rejected.
+export const CATEGORY_TILE_MIN_WIDTH = 400;
+export const CATEGORY_TILE_MIN_HEIGHT = 400;
 
 export const BRAND_INSTAGRAM_URL = "https://www.instagram.com/_saandsha";
 
@@ -172,3 +204,6 @@ export const DEFAULT_FALLBACK_HERO_SLIDES: HeroSlide[] = [
 // Fallback items: empty by default so absent CMS data cleanly hides social sections rather than displaying fictional counts
 export const DEFAULT_FALLBACK_INSTAGRAM_ITEMS: InstagramMediaItem[] = [];
 export const DEFAULT_FALLBACK_REEL_ITEMS: ReelMediaItem[] = [];
+// Empty by default — HomePage.tsx falls back to CATEGORY_TILE_DEFAULTS'
+// own placeholder photos per-category when the CMS has no override yet.
+export const DEFAULT_FALLBACK_CATEGORY_TILES: CategoryTileImage[] = [];
