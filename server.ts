@@ -1736,18 +1736,13 @@ function renderProductIndexHtml(template: string, product: any, canonicalSlug: s
   html = html.replace(/(<meta name="twitter:title" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${title}${p2}`);
   html = html.replace(/(<meta name="twitter:description" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${description}${p2}`);
 
-  // og:image/twitter:image don't exist in the static template at all (no
-  // generic fallback photo to swap instead) — add them right after their
-  // sibling tags, only when this product actually has a photo.
+  // The static template's og:image/twitter:image are the site-wide branded
+  // banner (no per-product photo to show). Swap them for this product's
+  // real photo when it has one; a photo-less product just keeps showing
+  // the banner instead of no image at all.
   if (image) {
-    html = html.replace(
-      /(<meta property="og:site_name" content="[^"]*"\s*\/>)/,
-      (_m, p1) => `${p1}\n    <meta property="og:image" content="${image}" />`,
-    );
-    html = html.replace(
-      /(<meta name="twitter:card" content="[^"]*"\s*\/>)/,
-      (_m, p1) => `${p1}\n    <meta name="twitter:image" content="${image}" />`,
-    );
+    html = html.replace(/(<meta property="og:image" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${image}${p2}`);
+    html = html.replace(/(<meta name="twitter:image" content=")[^"]*(")/, (_m, p1, p2) => `${p1}${image}${p2}`);
   }
 
   // Same Product/Offer shape ProductDetailPage's own productStructuredData
