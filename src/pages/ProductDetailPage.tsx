@@ -420,8 +420,8 @@ export const ProductDetailPage: React.FC = () => {
                       title={p.noPrints ? 'Solid' : p.color}
                       className={`relative w-14 h-14 rounded-md overflow-hidden transition-all shrink-0 ${
                         isSelected
-                          ? 'border-[3px] border-[#B08D57] ring-2 ring-[#B08D57]/30 ring-offset-1 scale-110 shadow-lg z-10'
-                          : 'border border-[#E5D2BC]/40 opacity-60 hover:opacity-100 hover:border-[#B08D57]/60'
+                          ? 'border-[3px] border-[#B08D57] shadow-md'
+                          : 'border border-[#E5D2BC]/60 hover:border-[#B08D57]/60'
                       }`}
                     >
                       <img
