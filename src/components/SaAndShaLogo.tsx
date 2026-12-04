@@ -1,5 +1,10 @@
-// Sa and Sha placeholder wordmark. This is a plain text logotype standing in
-// until real brand artwork (from the frontend design pass) replaces it.
+// Sa and Sha's real brand mark — a circular badge (gold ring, navy script).
+// It's one combined composition, not a separate wordmark, so `variant` has
+// nothing different to render for "stacked" vs "horizontal"; it's kept only
+// so existing call sites don't need to change. `light` swaps to a solid
+// cream cutout of the same mark for dark backgrounds (the footer, dark
+// section banners) instead of the full-color version, which was designed
+// against a light backdrop.
 
 export interface SaAndShaLogoProps {
   className?: string;
@@ -9,32 +14,20 @@ export interface SaAndShaLogoProps {
 }
 
 const SIZE_MAP: Record<string, string> = {
-  sm: "text-sm",
-  md: "text-lg",
-  lg: "text-2xl",
+  sm: "h-7 w-auto",
+  md: "h-10 w-auto",
+  lg: "h-16 w-auto",
 };
 
 export function SaAndShaLogo({
-  className = "",
+  className,
   light = false,
-  variant = "horizontal",
   size = "md",
 }: SaAndShaLogoProps) {
-  const textColor = light ? "#FBF6EE" : "#2A211C";
-  const accentColor = "#B08D57";
-  const sizeClass = SIZE_MAP[size] ?? "text-lg";
-  const stacked = variant === "stacked";
+  const src = light ? "/assets/sa-and-sha-logo-white.png" : "/assets/sa-and-sha-logo.png";
+  const resolvedClassName = className ?? SIZE_MAP[size] ?? SIZE_MAP.md;
 
-  return (
-    <span
-      className={`inline-flex ${stacked ? "flex-col items-center leading-tight gap-1" : "items-center gap-2"} font-serif uppercase tracking-[0.22em] font-medium ${sizeClass} ${className}`}
-      style={{ color: textColor }}
-    >
-      <span>Sa</span>
-      <span style={{ color: accentColor }}>&amp;</span>
-      <span>Sha</span>
-    </span>
-  );
+  return <img src={src} alt="Sa and Sha" className={resolvedClassName} />;
 }
 
 export default SaAndShaLogo;
