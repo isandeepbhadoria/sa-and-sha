@@ -386,6 +386,16 @@ export const ProductDetailPage: React.FC = () => {
             )}
           </div>
 
+          {/* Dress Length — only set (and only meaningful) for Dresses; an
+              older dress saved before this field existed just omits it. */}
+          {product.dressLength && (
+            <div>
+              <span className="text-[11px] font-sans font-bold uppercase tracking-widest text-[#2A211C]/60">
+                Dress Length: <strong className="text-[#2A211C]">{product.dressLength}</strong>
+              </span>
+            </div>
+          )}
+
           {/* Print selector — every other variant (any Fabric Color, any
               Print Name) sharing this exact Style Number. Labeled by Print
               Name only — Fabric Color is never exposed as its own
