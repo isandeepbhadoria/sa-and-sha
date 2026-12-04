@@ -1659,6 +1659,22 @@ export const AdminPage: React.FC = () => {
     setPickedErpSkuBySize(skuBySize);
     setIsPatternLocked(true);
     setPickedPattern(pattern);
+
+    // Catalog Classification and Statutory Tax Classification are properties
+    // of the style number itself (every print/color of the same garment
+    // shares them), not of this one variant — so once any sibling print under
+    // this style number already has them set, carry them over instead of
+    // making the admin re-pick the same Collection/Product Type/Sub-Type/
+    // Material Type/Tax Class on every single print. Only the first variant
+    // of a brand-new style number still starts blank.
+    const sibling = allProducts.find(p => (p.styleNumber || '').trim().toUpperCase() === pattern.styleNumber.trim().toUpperCase());
+    if (sibling) {
+      setFormCollection(sibling.collection || '');
+      setFormProductType(sibling.productType || '');
+      setFormProductSubType(sibling.productSubType || '');
+      setFormMaterialType(sibling.materialType || '');
+      setFormTaxClass(sibling.tax_class || '');
+    }
   };
 
   // Drives the product form page from the URL (/admin/products/new,
