@@ -29,6 +29,21 @@ function MastercardMark() {
   );
 }
 
+function RuPayMark() {
+  return (
+    <svg viewBox="0 0 52 16" className="h-3.5 w-auto" aria-label="RuPay">
+      <path d="M2 2 L2 14 L8 8 Z" fill="#F7941D" />
+      <path d="M6.5 2 L6.5 14 L12.5 8 Z" fill="#0A7D46" />
+      <text
+        x="16" y="12.5" fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fontStyle="italic"
+        fontSize="11" fill="#2D2A26"
+      >
+        RuPay
+      </text>
+    </svg>
+  );
+}
+
 function AmexMark() {
   return (
     <svg viewBox="0 0 32 20" className="h-4 w-auto" aria-label="American Express">
@@ -58,6 +73,21 @@ function UpiMark() {
   );
 }
 
+function CodMark() {
+  return (
+    <svg viewBox="0 0 40 16" className="h-4 w-auto" aria-label="Cash on Delivery">
+      <text
+        x="0" y="13" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800"
+        fontSize="13" fill="#1F1B16"
+      >
+        COD
+      </text>
+      <circle cx="34" cy="8" r="5.5" fill="#F58220" />
+      <circle cx="34" cy="8" r="2.3" fill="none" stroke="#FFFFFF" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
 const BADGE_CLASS = 'h-6 px-2.5 rounded bg-white flex items-center justify-center shadow-sm';
 
 export function PaymentBadges() {
@@ -65,9 +95,10 @@ export function PaymentBadges() {
     <div className="flex items-center gap-2 flex-wrap justify-center">
       <div className={BADGE_CLASS}><VisaMark /></div>
       <div className={BADGE_CLASS}><MastercardMark /></div>
+      <div className={BADGE_CLASS}><RuPayMark /></div>
       <div className={BADGE_CLASS}><AmexMark /></div>
       <div className={BADGE_CLASS}><UpiMark /></div>
-      <span className="px-2 py-1 rounded bg-[#FBF6EE]/10 border border-white/5 font-semibold text-[9px] tracking-widest uppercase">COD</span>
+      <div className={BADGE_CLASS}><CodMark /></div>
     </div>
   );
 }
