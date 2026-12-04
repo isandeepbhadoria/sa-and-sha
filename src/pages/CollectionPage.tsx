@@ -100,6 +100,7 @@ export const CollectionPage: React.FC = () => {
     pattern: false,
     sleeve: false,
     collar: false,
+    dressLength: false,
     fabric: false
   });
 
@@ -120,6 +121,7 @@ export const CollectionPage: React.FC = () => {
   const activePatterns = searchParams.get('pattern')?.split(',') || [];
   const activeSleeves = searchParams.get('sleeve')?.split(',') || [];
   const activeCollars = searchParams.get('collar')?.split(',') || [];
+  const activeDressLengths = searchParams.get('dresslength')?.split(',') || [];
   const activeFabrics = searchParams.get('fabric')?.split(',') || [];
   const priceMax = searchParams.get('pricemax') ? Number(searchParams.get('pricemax')) : 5000;
 
@@ -127,11 +129,12 @@ export const CollectionPage: React.FC = () => {
   const currentCategory = useMemo(() => {
     const isShirts = routeInfo.filterProductType === 'tops-shirts';
     const isPants = routeInfo.filterProductType === 'trousers';
+    const isDresses = routeInfo.filterProductType === 'dresses';
     return {
       name: routeInfo.h1,
       isShirts,
       isPants,
-      isPolos: false
+      isDresses
     };
   }, [routeInfo]);
 
@@ -273,6 +276,9 @@ export const CollectionPage: React.FC = () => {
     if (activeCollars.length > 0) {
       result = result.filter(p => p.collar && activeCollars.includes(p.collar));
     }
+    if (activeDressLengths.length > 0) {
+      result = result.filter(p => p.dressLength && activeDressLengths.includes(p.dressLength));
+    }
     if (activeFabrics.length > 0) {
       result = result.filter(p => activeFabrics.some(af => p.fabric.toLowerCase().includes(af.toLowerCase())));
     }
@@ -304,6 +310,7 @@ export const CollectionPage: React.FC = () => {
     activePatterns,
     activeSleeves,
     activeCollars,
+    activeDressLengths,
     activeFabrics,
     priceMax
   ]);
@@ -473,9 +480,9 @@ export const CollectionPage: React.FC = () => {
         >
           <SlidersHorizontal className="w-4 h-4 text-[#B08D57]" />
           <span>Filters</span>
-          {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
+          {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
             <span className="bg-[#B08D57] text-white rounded-full w-4 h-4 flex items-center justify-center text-[8px]">
-              {activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)}
+              {activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)}
             </span>
           )}
         </button>
@@ -541,7 +548,7 @@ export const CollectionPage: React.FC = () => {
       </div>
 
       {/* Selected Filter Chips Row */}
-      {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
+      {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
         <div className="flex flex-wrap items-center gap-2 bg-[#F4E6D7]/10 p-3 rounded border border-[#E5D2BC]/20 text-xs font-sans">
           <span className="font-bold text-[#2A211C]/60 uppercase tracking-widest text-[10px]">Active Filters:</span>
           
@@ -1066,6 +1073,34 @@ export const CollectionPage: React.FC = () => {
                               className="rounded border-[#E5D2BC] text-[#B08D57] focus:ring-[#B08D57] w-4 h-4"
                             />
                             <span className="font-medium">{cl}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 8b. Dress Length (Dresses only) */}
+                {(currentCategory.isDresses) && (
+                  <div className="border-b border-[#E5D2BC]/20 pb-4">
+                    <button
+                      onClick={() => toggleAccordion('dressLength')}
+                      className="w-full flex justify-between items-center font-sans text-xs font-bold uppercase tracking-widest mb-3"
+                    >
+                      <span>Dress Length</span>
+                      {expandedFilters.dressLength ? <ChevronUp className="w-3.5 h-3.5 text-[#E5D2BC]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#E5D2BC]" />}
+                    </button>
+                    {expandedFilters.dressLength && (
+                      <div className="space-y-2 pl-1">
+                        {['Mini', 'Cocktail', 'Knee', 'Tea', 'Midi', 'Midaxi', 'Maxi', 'Floor'].map(dl => (
+                          <label key={dl} className="flex items-center gap-2.5 text-xs font-sans cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={activeDressLengths.includes(dl)}
+                              onChange={() => toggleFilterValue('dresslength', dl, activeDressLengths)}
+                              className="rounded border-[#E5D2BC] text-[#B08D57] focus:ring-[#B08D57] w-4 h-4"
+                            />
+                            <span className="font-medium">{dl}</span>
                           </label>
                         ))}
                       </div>

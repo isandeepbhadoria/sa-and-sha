@@ -54,6 +54,7 @@ export interface Product {
   sizes: string[];
   collar?: 'Spread' | 'Cutaway' | 'Mandarin' | 'Polo Collar';
   sleeve?: 'Full Sleeve' | 'Half Sleeve';
+  dressLength?: 'Mini' | 'Cocktail' | 'Knee' | 'Tea' | 'Midi' | 'Midaxi' | 'Maxi' | 'Floor';
   pattern: 'Solid' | 'Striped' | 'Printed' | 'Checked';
   images: string[];
   rating: number;

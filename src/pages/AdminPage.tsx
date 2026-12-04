@@ -467,6 +467,7 @@ export const AdminPage: React.FC = () => {
   const [formFreeSize, setFormFreeSize] = useState(false);
   const [formCollar, setFormCollar] = useState<string>('Spread');
   const [formSleeve, setFormSleeve] = useState<string>('Full Sleeve');
+  const [formDressLength, setFormDressLength] = useState<string>('');
   const [formPattern, setFormPattern] = useState<'Solid' | 'Striped' | 'Printed' | 'Checked'>('Solid');
   const [formImages, setFormImages] = useState<string[]>([]);
   const [formDescription, setFormDescription] = useState('');
@@ -1510,6 +1511,7 @@ export const AdminPage: React.FC = () => {
       setFormFreeSize((product.sizes || []).some(s => s.includes('/')));
       setFormCollar(product.collar || 'Spread');
       setFormSleeve(product.sleeve || 'Full Sleeve');
+      setFormDressLength(product.dressLength || '');
       setFormPattern(product.pattern || 'Solid');
       setFormImages(product.images || []);
       setFormDescription(product.description || '');
@@ -1545,6 +1547,7 @@ export const AdminPage: React.FC = () => {
       setFormFreeSize(false);
       setFormCollar('Spread');
       setFormSleeve('Full Sleeve');
+      setFormDressLength('');
       setFormPattern('Solid');
       setFormImages([]);
       setFormDescription('');
@@ -1881,6 +1884,7 @@ export const AdminPage: React.FC = () => {
       if (!formCareInstructions.trim()) missingFields.push('Care Instructions');
       if (!formCompareAtPrice || isNaN(Number(formCompareAtPrice))) missingFields.push('Discounted / Compare At Price');
       if (!formFabric.trim()) missingFields.push('Fabric Material Specifications');
+      if (effectiveLegacyCategory === 'dresses' && !formDressLength) missingFields.push('Dress Length');
     }
     if (!formPrice || isNaN(Number(formPrice))) missingFields.push('Price (INR)');
     if (formSizes.length === 0) missingFields.push('Available Sizes');
@@ -2111,6 +2115,7 @@ export const AdminPage: React.FC = () => {
           sizes: formSizes,
           collar: (effectiveLegacyCategory === 'tops-shirts' ? formCollar : undefined) as any,
           sleeve: (effectiveLegacyCategory === 'tops-shirts' ? formSleeve : undefined) as any,
+          dressLength: (effectiveLegacyCategory === 'dresses' ? (formDressLength || undefined) : undefined) as any,
           pattern: formPattern,
           images: entry.images,
           rating: editingProduct ? editingProduct.rating : 4.5,
@@ -3752,6 +3757,29 @@ export const AdminPage: React.FC = () => {
                               placeholder="Full Sleeve, Half Sleeve"
                               className="w-full px-2 py-1.5 border border-stone-200 rounded focus:outline-none bg-white text-stone-800"
                             />
+                          </div>
+                        </div>
+                      )}
+
+                      {effectiveLegacyCategory === 'dresses' && (
+                        <div className="border border-[#E5D2BC]/10 p-3 rounded-lg bg-stone-50">
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Dress Length{!editingProduct && ' *'}</label>
+                            <select
+                              value={formDressLength}
+                              onChange={(e) => setFormDressLength(e.target.value)}
+                              className="w-full px-2 py-1.5 border border-stone-200 rounded focus:outline-none bg-white text-stone-800"
+                            >
+                              <option value="">-- Select Dress Length --</option>
+                              <option value="Mini">Mini</option>
+                              <option value="Cocktail">Cocktail</option>
+                              <option value="Knee">Knee</option>
+                              <option value="Tea">Tea</option>
+                              <option value="Midi">Midi</option>
+                              <option value="Midaxi">Midaxi</option>
+                              <option value="Maxi">Maxi</option>
+                              <option value="Floor">Floor</option>
+                            </select>
                           </div>
                         </div>
                       )}
