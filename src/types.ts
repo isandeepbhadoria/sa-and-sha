@@ -86,6 +86,13 @@ export interface Product {
   // just added and hasn't synced) and checkout treats it as untracked,
   // same as a legacy product with no stock map ever did.
   erpSkuBySize?: Record<string, string>;
+  // Admin-controlled display order among this style number's other prints
+  // (lower first) — see productGrouping.ts. Assigned automatically when a
+  // print is first made live (appended after its current siblings) and
+  // adjustable from the admin's Pattern Browser reorder controls. Absent on
+  // legacy products saved before this existed; they just sort after any
+  // print that has an explicit order.
+  variantSortOrder?: number;
 }
 
 export interface CartItem {

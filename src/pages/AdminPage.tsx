@@ -46,7 +46,9 @@ import {
   IdCard,
   Layers,
   Ruler,
-  FolderTree
+  FolderTree,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { HomepageMediaAdmin } from '../components/admin/HomepageMediaAdmin';
 import { AdminShell } from '../components/admin/AdminShell';
@@ -469,7 +471,15 @@ export const AdminPage: React.FC = () => {
   const [formSleeve, setFormSleeve] = useState<string>('Full Sleeve');
   const [formDressLength, setFormDressLength] = useState<string>('');
   const [formPattern, setFormPattern] = useState<'Solid' | 'Striped' | 'Printed' | 'Checked'>('Solid');
-  const [formImages, setFormImages] = useState<string[]>([]);
+  // One ordered list for this variant's media — an already-uploaded image
+  // (its Storage/CDN URL) or a pending local file not yet uploaded — so the
+  // admin can move either kind to any position (including interleaved with
+  // each other) with one set of Up/Down controls, instead of two separate,
+  // independently-ordered lists that always saved uploaded-first regardless
+  // of where a newly added photo should actually go. See moveMediaSlot /
+  // removeMediaSlot and the save step that walks this list in order.
+  type MediaSlot = { id: string; kind: 'uploaded'; url: string } | { id: string; kind: 'pending'; file: File };
+  const [formMediaSlots, setFormMediaSlots] = useState<MediaSlot[]>([]);
   const [formDescription, setFormDescription] = useState('');
   const [formDetails, setFormDetails] = useState('');
   const [formCareInstructions, setFormCareInstructions] = useState('');
@@ -478,7 +488,6 @@ export const AdminPage: React.FC = () => {
 
   // File drag-and-drop state
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Barcode SKU / Pattern picker (see the ERP's Inventory → Create Barcode
@@ -1513,13 +1522,12 @@ export const AdminPage: React.FC = () => {
       setFormSleeve(product.sleeve || 'Full Sleeve');
       setFormDressLength(product.dressLength || '');
       setFormPattern(product.pattern || 'Solid');
-      setFormImages(product.images || []);
+      setFormMediaSlots((product.images || []).map((url, i) => ({ id: `uploaded-${i}-${url}`, kind: 'uploaded', url })));
       setFormDescription(product.description || '');
       setFormDetails((product.details || []).join('\n'));
       setFormCareInstructions((product.careInstructions || []).join('\n'));
       setFormStatus(product.status || 'published');
       setFormStock(product.stock || {});
-      setSelectedFiles([]);
       const existingErpSkus = product.erpSkuBySize || {};
       setPickedErpSkuBySize(existingErpSkus);
       setIsPatternLocked(Object.keys(existingErpSkus).length > 0);
@@ -1549,13 +1557,12 @@ export const AdminPage: React.FC = () => {
       setFormSleeve('Full Sleeve');
       setFormDressLength('');
       setFormPattern('Solid');
-      setFormImages([]);
+      setFormMediaSlots([]);
       setFormDescription('');
       setFormDetails('');
       setFormCareInstructions('');
       setFormStatus('published');
       setFormStock({});
-      setSelectedFiles([]);
       setPickedErpSkuBySize({});
       setIsPatternLocked(false);
       setPickedPattern(null);
@@ -1730,12 +1737,22 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  const removeSelectedFile = (index: number) => {
-    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+  const removeMediaSlot = (id: string) => {
+    setFormMediaSlots(prev => prev.filter(s => s.id !== id));
   };
 
-  const removeUploadedImage = (index: number) => {
-    setFormImages(prev => prev.filter((_, i) => i !== index));
+  // Moves one media slot (uploaded image or pending file alike) one spot
+  // up/down within the single combined ordering used both for this form's
+  // preview and for the final `images` array on save.
+  const moveMediaSlot = (id: string, direction: 'up' | 'down') => {
+    setFormMediaSlots(prev => {
+      const pos = prev.findIndex(s => s.id === id);
+      const swapWith = direction === 'up' ? pos - 1 : pos + 1;
+      if (pos === -1 || swapWith < 0 || swapWith >= prev.length) return prev;
+      const next = [...prev];
+      [next[pos], next[swapWith]] = [next[swapWith], next[pos]];
+      return next;
+    });
   };
 
   // Image crop queue — every selected/dropped file for the product's own
@@ -1754,12 +1771,12 @@ export const AdminPage: React.FC = () => {
   };
 
   const addProcessedFile = (file: File) => {
-    setSelectedFiles(prev => {
-      if (formImages.length + prev.length >= 7) {
+    setFormMediaSlots(prev => {
+      if (prev.length >= 7) {
         showToast('Maximum 7 images are allowed per product — later photos in this batch were skipped.');
         return prev;
       }
-      return [...prev, file];
+      return [...prev, { id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, kind: 'pending', file }];
     });
   };
 
@@ -1905,8 +1922,7 @@ export const AdminPage: React.FC = () => {
     if (!formPrice || isNaN(Number(formPrice))) missingFields.push('Price (INR)');
     if (formSizes.length === 0) missingFields.push('Available Sizes');
 
-    const totalImages = formImages.length + selectedFiles.length;
-    if (totalImages < 1) missingFields.push('Product Media Images');
+    if (formMediaSlots.length < 1) missingFields.push('Product Media Images');
 
     if (missingFields.length > 0) {
       showToast(`Please fill in these required fields before ${editingProduct ? 'saving' : 'creating'} the product: ${missingFields.join(', ')}.`);
@@ -1969,12 +1985,20 @@ export const AdminPage: React.FC = () => {
         : 'Uploading images and saving product...'
     );
 
-    const totalFilesToUpload = selectedFiles.length + extraRows.reduce((sum, row) => sum + row.selectedFiles.length, 0);
+    const pendingFiles = formMediaSlots.filter((s): s is MediaSlot & { kind: 'pending' } => s.kind === 'pending').map(s => s.file);
+    const totalFilesToUpload = pendingFiles.length + extraRows.reduce((sum, row) => sum + row.selectedFiles.length, 0);
     if (totalFilesToUpload > 0) setUploadProgress({ done: 0, total: totalFilesToUpload });
     const bumpUploadProgress = () => setUploadProgress(prev => (prev ? { ...prev, done: prev.done + 1 } : prev));
 
     try {
-      const uploadedUrls: string[] = [...formImages, ...(await uploadFilesWithFallback(selectedFiles, bumpUploadProgress))];
+      // Upload just the pending slots (in their own relative order), then
+      // splice the results back into the combined order the admin arranged
+      // via moveMediaSlot — so a newly added photo moved to, say, the 2nd
+      // spot actually saves as `images[1]`, not appended after every
+      // already-uploaded one regardless of where it was dragged/moved to.
+      const pendingUrls = await uploadFilesWithFallback(pendingFiles, bumpUploadProgress);
+      let nextPendingIdx = 0;
+      const uploadedUrls: string[] = formMediaSlots.map(s => s.kind === 'uploaded' ? s.url : pendingUrls[nextPendingIdx++]);
 
       const detailsArray = formDetails.split('\n').map(l => l.trim()).filter(Boolean);
       const careArray = formCareInstructions.split('\n').map(l => l.trim()).filter(Boolean);
@@ -2109,6 +2133,17 @@ export const AdminPage: React.FC = () => {
         const derivedSubCategory = formProductSubType
           || (formProductType ? derivedCategory : (editingProduct?.subCategory || derivedCategory));
 
+        // A brand-new print joins the end of its style number's existing
+        // print order by default (see productGrouping.ts) — the admin can
+        // move it from the Pattern Browser's reorder controls afterward.
+        // Editing an existing print leaves its own order exactly as it
+        // was; omitted here (ignoreUndefinedProperties drops it) so the
+        // merge:true write below never touches it.
+        const siblingStyleKey = formStyleNumber.trim().toUpperCase();
+        const newVariantSortOrder = siblingStyleKey
+          ? allProducts.filter(p => (p.styleNumber || '').trim().toUpperCase() === siblingStyleKey).length
+          : 0;
+
         const productData: Omit<Product, 'id'> = {
           name: formName,
           slug: computedSlug,
@@ -2145,6 +2180,7 @@ export const AdminPage: React.FC = () => {
           sku: entry.sku,
           styleNumber: formStyleNumber.trim() || undefined,
           status: formStatus,
+          variantSortOrder: editingProduct ? editingProduct.variantSortOrder : newVariantSortOrder,
           // Set directly from the picked Barcode SKU (see the picker
           // above) when this entry came from one — the ERP already minted
           // these, so there's no round trip through syncProductWithErp for
@@ -2388,6 +2424,51 @@ export const AdminPage: React.FC = () => {
     } catch (err: any) {
       console.error(`Failed to ${action.toLowerCase()} product:`, err);
       showToast(`Could not ${action.toLowerCase()} "${product.name}": ${err?.message || 'Unknown error'}`);
+    }
+  };
+
+  // Moves one live print one spot up/down among its style number's other
+  // live prints — see Product['variantSortOrder'] and productGrouping.ts,
+  // which every print-order consumer (shop grid representative, product
+  // detail page's Print selector) sorts by. Swaps the two affected docs'
+  // own order values rather than renumbering the whole group, so it never
+  // disturbs any other print's position. Used from the Pattern Browser's
+  // variant list.
+  const handleReorderPrintVariant = async (liveVariants: Product[], productId: string, direction: 'up' | 'down') => {
+    const pos = liveVariants.findIndex(p => p.id === productId);
+    if (pos === -1) return;
+    const swapWith = direction === 'up' ? pos - 1 : pos + 1;
+    if (swapWith < 0 || swapWith >= liveVariants.length) return;
+
+    const a = liveVariants[pos];
+    const b = liveVariants[swapWith];
+    const aOrder = a.variantSortOrder ?? pos;
+    const bOrder = b.variantSortOrder ?? swapWith;
+
+    const isPreview = isPreviewEnvironment();
+    const bypassActive = isPreview && localStorage.getItem('kora_admin_bypass_logged_in') === 'true';
+    const useLocalFallback = isPreview && (bypassActive || !auth.currentUser);
+
+    try {
+      if (useLocalFallback) {
+        const localCustom = localStorage.getItem('kora_custom_products');
+        let customProducts: Product[] = localCustom ? JSON.parse(localCustom) : [];
+        const applyOrder = (list: Product[], id: string, order: number) =>
+          list.some(p => p.id === id)
+            ? list.map(p => (p.id === id ? { ...p, variantSortOrder: order } : p))
+            : list;
+        customProducts = applyOrder(applyOrder(customProducts, a.id, bOrder), b.id, aOrder);
+        localStorage.setItem('kora_custom_products', JSON.stringify(customProducts));
+      } else {
+        await Promise.all([
+          setDoc(doc(db, 'products', a.id), { variantSortOrder: bOrder }, { merge: true }),
+          setDoc(doc(db, 'products', b.id), { variantSortOrder: aOrder }, { merge: true })
+        ]);
+      }
+      await refreshProducts();
+    } catch (err: any) {
+      console.error('Failed to reorder print variant:', err);
+      showToast(`Could not reorder: ${err?.message || 'Unknown error'}`);
     }
   };
 
@@ -3145,15 +3226,45 @@ export const AdminPage: React.FC = () => {
                               ERP's own Create Barcode SKU page.
                             </p>
                           </div>
-                          <div className="space-y-2">
-                            {selectedBrowsePattern.variants.map((variant, vIdx) => {
-                              const match = liveProductByVariantKey.get(
+                          {(() => {
+                            // One pass over the ERP's variants, each paired
+                            // with its live Firestore product (if any).
+                            const withMatch = selectedBrowsePattern.variants.map((variant, vIdx) => ({
+                              variant,
+                              vIdx,
+                              match: liveProductByVariantKey.get(
                                 productVariantKey(selectedBrowsePattern.styleNumber, variant.fabricColor || '', variant.noPrints ? '' : (variant.printName || ''), variant.noPrints)
-                              );
+                              )
+                            }));
+                            const isRowLive = (m: Product | undefined): m is Product => !!m && m.status !== 'archived' && m.status !== 'draft';
+
+                            // Every live print of this style, in the admin's
+                            // chosen display order — the same sort
+                            // productGrouping.ts applies on the storefront
+                            // (shop grid representative, Print selector), so
+                            // the Up/Down buttons below move a print exactly
+                            // where the customer will see it.
+                            const liveSiblingsSorted = withMatch
+                              .filter((x) => isRowLive(x.match))
+                              .sort((a, b) => ((a.match as Product).variantSortOrder ?? a.vIdx) - ((b.match as Product).variantSortOrder ?? b.vIdx) || a.vIdx - b.vIdx)
+                              .map(x => x.match as Product);
+
+                            // Live rows first (in that reorderable
+                            // sequence), then not-yet-live/draft/archived
+                            // ones after, in their original ERP order.
+                            const orderedRows = [
+                              ...liveSiblingsSorted.map(p => withMatch.find(x => x.match?.id === p.id)!),
+                              ...withMatch.filter((x) => !isRowLive(x.match))
+                            ];
+
+                            return (
+                          <div className="space-y-2">
+                            {orderedRows.map(({ variant, vIdx, match }) => {
                               const label = `${variant.fabricColor ? `${variant.fabricColor} — ` : ''}${variant.noPrints ? 'Solid' : (variant.printName || 'Untitled print')}`;
-                              const isLive = !!match && match.status !== 'archived' && match.status !== 'draft';
+                              const isLive = isRowLive(match);
                               const isArchived = !!match && match.status === 'archived';
                               const isDraft = !!match && match.status === 'draft';
+                              const liveIdx = isLive ? liveSiblingsSorted.findIndex(p => p.id === match.id) : -1;
                               return (
                                 <div key={vIdx} className="flex items-center justify-between gap-3 border border-stone-200 rounded-lg px-3 py-2.5 bg-white">
                                   <div className="min-w-0">
@@ -3163,10 +3274,32 @@ export const AdminPage: React.FC = () => {
                                     </p>
                                   </div>
                                   <div className="flex items-center gap-2 shrink-0">
+                                    {isLive && liveSiblingsSorted.length > 1 && (
+                                      <div className="flex items-center gap-0.5 mr-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleReorderPrintVariant(liveSiblingsSorted, match!.id, 'up')}
+                                          disabled={liveIdx <= 0}
+                                          title="Move this print earlier"
+                                          className="p-1 rounded hover:bg-stone-100 text-stone-500 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                                        >
+                                          <ArrowUp className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleReorderPrintVariant(liveSiblingsSorted, match!.id, 'down')}
+                                          disabled={liveIdx === -1 || liveIdx >= liveSiblingsSorted.length - 1}
+                                          title="Move this print later"
+                                          className="p-1 rounded hover:bg-stone-100 text-stone-500 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                                        >
+                                          <ArrowDown className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    )}
                                     <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
                                       isLive ? 'bg-green-100 text-green-800' : isDraft ? 'bg-amber-100 text-amber-700' : 'bg-stone-100 text-stone-500'
                                     }`}>
-                                      {isLive ? 'Live' : isDraft ? 'Draft' : isArchived ? 'Unlisted' : 'Not Live'}
+                                      {isLive ? `Live #${liveIdx + 1}` : isDraft ? 'Draft' : isArchived ? 'Unlisted' : 'Not Live'}
                                     </span>
                                     {!match && (
                                       <button
@@ -3209,6 +3342,8 @@ export const AdminPage: React.FC = () => {
                               );
                             })}
                           </div>
+                            );
+                          })()}
                         </div>
                       ) : (
                         <div className="space-y-4">
@@ -3666,47 +3801,53 @@ export const AdminPage: React.FC = () => {
                               />
                             </div>
 
+                            {formMediaSlots.length > 1 && (
+                              <p className="text-[10px] text-stone-400">
+                                Use the arrows to choose which photo shows first on the storefront — the 1st photo is the product's main/cover image.
+                              </p>
+                            )}
                             <div className="flex flex-wrap gap-2 pt-2">
-                              {formImages.map((imgUrl, idx) => (
-                                <div key={`form-img-${idx}`} className="relative w-16 h-20 bg-stone-100 border border-stone-200 rounded overflow-hidden group">
-                                  <img
-                                    src={imgUrl}
-                                    alt=""
-                                    className="w-full h-full object-cover"
-                                    referrerPolicy="no-referrer"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => removeUploadedImage(idx)}
-                                    className="absolute top-0.5 right-0.5 p-1 bg-red-600 text-white rounded-full hover:bg-red-700 transition-colors"
-                                  >
-                                    <X className="w-2.5 h-2.5" />
-                                  </button>
-                                  <div className="absolute bottom-0 inset-x-0 bg-black/60 text-[8px] text-white text-center font-bold py-0.5">
-                                    Active
-                                  </div>
-                                </div>
-                              ))}
-
-                              {selectedFiles.map((file, idx) => {
-                                const localUrl = URL.createObjectURL(file);
+                              {formMediaSlots.map((slot, idx) => {
+                                const previewUrl = slot.kind === 'uploaded' ? slot.url : URL.createObjectURL(slot.file);
                                 return (
-                                  <div key={`local-file-${idx}`} className="relative w-16 h-20 bg-stone-100 border border-stone-200 rounded overflow-hidden group">
+                                  <div key={slot.id} className="relative w-16 h-20 bg-stone-100 border border-stone-200 rounded overflow-hidden group">
                                     <img
-                                      src={localUrl}
+                                      src={previewUrl}
                                       alt=""
                                       className="w-full h-full object-cover"
                                       referrerPolicy="no-referrer"
                                     />
                                     <button
                                       type="button"
-                                      onClick={() => removeSelectedFile(idx)}
+                                      onClick={() => removeMediaSlot(slot.id)}
                                       className="absolute top-0.5 right-0.5 p-1 bg-red-600 text-white rounded-full hover:bg-red-700 transition-colors"
                                     >
                                       <X className="w-2.5 h-2.5" />
                                     </button>
-                                    <div className="absolute bottom-0 inset-x-0 bg-[#C98A82] text-[8px] text-white text-center font-bold py-0.5">
-                                      Pending
+                                    {formMediaSlots.length > 1 && (
+                                      <div className="absolute top-0.5 left-0.5 flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button
+                                          type="button"
+                                          onClick={() => moveMediaSlot(slot.id, 'up')}
+                                          disabled={idx === 0}
+                                          className="p-0.5 bg-white/90 rounded-full text-stone-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed"
+                                        >
+                                          <ArrowUp className="w-2.5 h-2.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => moveMediaSlot(slot.id, 'down')}
+                                          disabled={idx === formMediaSlots.length - 1}
+                                          className="p-0.5 bg-white/90 rounded-full text-stone-700 hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed"
+                                        >
+                                          <ArrowDown className="w-2.5 h-2.5" />
+                                        </button>
+                                      </div>
+                                    )}
+                                    <div className={`absolute bottom-0 inset-x-0 text-[8px] text-white text-center font-bold py-0.5 ${
+                                      slot.kind === 'uploaded' ? 'bg-black/60' : 'bg-[#C98A82]'
+                                    }`}>
+                                      {idx === 0 ? '1st Photo' : slot.kind === 'uploaded' ? 'Active' : 'Pending'}
                                     </div>
                                   </div>
                                 );

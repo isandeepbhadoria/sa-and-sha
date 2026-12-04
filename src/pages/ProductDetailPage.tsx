@@ -408,28 +408,36 @@ export const ProductDetailPage: React.FC = () => {
               <span className="text-[11px] font-sans font-bold uppercase tracking-widest text-[#2A211C]/60">
                 Print: <strong className="text-[#2A211C]">{product.noPrints ? 'Solid' : product.color}</strong>
               </span>
-              <div className="flex flex-wrap gap-2">
-                {printSiblings.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => {
-                      if (p.id !== product.id) navigate(`/product/${p.slug || p.id}`);
-                    }}
-                    title={p.noPrints ? 'Solid' : p.color}
-                    className={`w-14 h-14 rounded-md overflow-hidden border-2 transition-all shrink-0 ${
-                      p.id === product.id
-                        ? 'border-[#B08D57] shadow-md'
-                        : 'border-[#E5D2BC]/30 opacity-80 hover:opacity-100 hover:border-[#B08D57]/60'
-                    }`}
-                  >
-                    <img
-                      src={p.images?.[0]}
-                      alt={p.noPrints ? 'Solid' : p.color}
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-2.5">
+                {printSiblings.map((p) => {
+                  const isSelected = p.id === product.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => {
+                        if (!isSelected) navigate(`/product/${p.slug || p.id}`);
+                      }}
+                      title={p.noPrints ? 'Solid' : p.color}
+                      className={`relative w-14 h-14 rounded-md overflow-hidden transition-all shrink-0 ${
+                        isSelected
+                          ? 'border-[3px] border-[#B08D57] ring-2 ring-[#B08D57]/30 ring-offset-1 scale-110 shadow-lg z-10'
+                          : 'border border-[#E5D2BC]/40 opacity-60 hover:opacity-100 hover:border-[#B08D57]/60'
+                      }`}
+                    >
+                      <img
+                        src={p.images?.[0]}
+                        alt={p.noPrints ? 'Solid' : p.color}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                      {isSelected && (
+                        <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#B08D57] border-2 border-white shadow-sm flex items-center justify-center">
+                          <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

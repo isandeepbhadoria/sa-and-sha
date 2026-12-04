@@ -18,6 +18,11 @@
 export interface GroupableProduct {
   id: string;
   styleNumber?: string;
+  // Admin-controlled print order within the same style number — see
+  // Product['variantSortOrder'] in types.ts. Undefined sorts after any
+  // sibling that has an explicit order, otherwise original order is kept
+  // (stable sort) so legacy/unordered styles are unaffected.
+  variantSortOrder?: number;
 }
 
 export function productGroupKey(p: GroupableProduct): string | null {
@@ -26,15 +31,35 @@ export function productGroupKey(p: GroupableProduct): string | null {
   return styleNumber;
 }
 
+// Stable sort by variantSortOrder (ascending, undefined last) — the single
+// place every consumer below goes through, so the admin's chosen print
+// order shows up everywhere a style's prints are listed: which print's
+// photo represents the style in the shop grid (siblings[0] after sorting)
+// and the order of swatches in the product detail page's Print selector.
+function sortByVariantOrder<T extends GroupableProduct>(items: T[]): T[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const aOrder = a.item.variantSortOrder;
+      const bOrder = b.item.variantSortOrder;
+      if (aOrder === undefined && bOrder === undefined) return a.index - b.index;
+      if (aOrder === undefined) return 1;
+      if (bOrder === undefined) return -1;
+      return aOrder - bOrder || a.index - b.index;
+    })
+    .map(({ item }) => item);
+}
+
 export interface ProductGroup<T> {
   representative: T;
   siblings: T[];
 }
 
-// Preserves the input order of each group's first-seen member, so
-// grouping doesn't reshuffle an already-sorted/filtered product list —
-// the representative is whichever sibling happened to be first (e.g.
-// the one that matched an active filter).
+// Preserves the input order of each group's first-seen member for grouping
+// (so this doesn't reshuffle an already-sorted/filtered product list by
+// which group appears where), but each group's own siblings are ordered by
+// variantSortOrder — so the representative is the admin's chosen 1st print,
+// not just whichever sibling happened to appear first in the input.
 export function groupProductsByStyle<T extends GroupableProduct>(
   productList: T[]
 ): ProductGroup<T>[] {
@@ -49,19 +74,20 @@ export function groupProductsByStyle<T extends GroupableProduct>(
     groups.get(key)!.push(p);
   }
   return order.map((key) => {
-    const siblings = groups.get(key)!;
+    const siblings = sortByVariantOrder(groups.get(key)!);
     return { representative: siblings[0], siblings };
   });
 }
 
-// The full sibling set for one specific product — used on the product
-// detail page to build the print swatch selector. Returns just the
-// product itself when it has no Style Number (nothing to group with).
+// The full sibling set for one specific product, in the admin's chosen
+// print order — used on the product detail page to build the print swatch
+// selector. Returns just the product itself when it has no Style Number
+// (nothing to group with).
 export function findPrintSiblings<T extends GroupableProduct>(
   product: T,
   allInGroup: T[]
 ): T[] {
   const key = productGroupKey(product);
   if (!key) return [product];
-  return allInGroup.filter((p) => productGroupKey(p) === key);
+  return sortByVariantOrder(allInGroup.filter((p) => productGroupKey(p) === key));
 }
