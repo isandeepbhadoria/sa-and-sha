@@ -425,14 +425,17 @@ export const AdminPage: React.FC = () => {
   const [formName, setFormName] = useState('');
   const [formSlug, setFormSlug] = useState('');
   const [formPreviousSlugs, setFormPreviousSlugs] = useState<string[]>([]);
-  // Sourced from Category Master (CANONICAL_PRODUCT_TYPES /
-  // getAvailableSubTypesForProductType, both admin-editable — see the
-  // Storefront Category picker below), so no longer a fixed literal union.
-  const [formCategory, setFormCategory] = useState<string>('dresses');
-  const [formSubCategory, setFormSubCategory] = useState<string>('dresses');
   const [formCollection, setFormCollection] = useState<string>('');
   const [formProductType, setFormProductType] = useState<string>('');
   const [formProductSubType, setFormProductSubType] = useState<string>('');
+  // The old separate "Storefront Category/Sub-Category (Legacy)" picker is
+  // gone — Product Type IS the storefront category now, there's no second
+  // choice to make. Falls back to the product's existing stored category
+  // only so that editing an old product whose Product Type was never
+  // backfilled doesn't blank out fields (Collar/Sleeve, trouser sizing)
+  // that still key off it; every brand-new product always has Product
+  // Type set (it's a required field), so this fallback never applies there.
+  const effectiveLegacyCategory = formProductType || editingProduct?.category || '';
   const [formMaterialType, setFormMaterialType] = useState<string>('');
   const [formTaxClass, setFormTaxClass] = useState<string>('');
   // Sourced from the Material Type Master / Fit Profile Master admin
@@ -1488,8 +1491,6 @@ export const AdminPage: React.FC = () => {
       setFormName(product.name);
       setFormSlug(product.slug || slugify(product.name));
       setFormPreviousSlugs(product.previousSlugs || []);
-      setFormCategory(product.category as any);
-      setFormSubCategory(product.subCategory as any);
       setFormCollection(product.collection || '');
       setFormProductType(product.productType || '');
       setFormProductSubType(product.productSubType || '');
@@ -1525,8 +1526,6 @@ export const AdminPage: React.FC = () => {
       setFormName('');
       setFormSlug('');
       setFormPreviousSlugs([]);
-      setFormCategory('dresses');
-      setFormSubCategory('dresses');
       setFormCollection('');
       setFormProductType('');
       setFormProductSubType('');
@@ -2078,12 +2077,24 @@ export const AdminPage: React.FC = () => {
           }
         }
 
+        // category/subCategory ("Storefront Routing") used to be their own
+        // picker the admin filled in separately from Product Type/Sub-Type
+        // above, despite drawing from the exact same taxonomy list. Now
+        // derived straight from Product Type/Sub-Type so there's only one
+        // choice to make. On an edit where Product Type was never
+        // backfilled (predates the Catalog Classification section), falls
+        // back to the product's own stored values instead of overwriting
+        // them with a guess.
+        const derivedCategory = formProductType || editingProduct?.category || 'dresses';
+        const derivedSubCategory = formProductSubType
+          || (formProductType ? derivedCategory : (editingProduct?.subCategory || derivedCategory));
+
         const productData: Omit<Product, 'id'> = {
           name: formName,
           slug: computedSlug,
           previousSlugs: updatedPreviousSlugs,
-          category: formCategory,
-          subCategory: formSubCategory,
+          category: derivedCategory,
+          subCategory: derivedSubCategory,
           collection: formCollection ? (formCollection as any) : undefined,
           productType: formProductType ? (formProductType as any) : undefined,
           productSubType: formProductSubType ? (formProductSubType as any) : undefined,
@@ -2098,8 +2109,8 @@ export const AdminPage: React.FC = () => {
           noPrints: entry.noPrints,
           colorHex: formColorHex || '',
           sizes: formSizes,
-          collar: (formCategory === 'tops-shirts' ? formCollar : undefined) as any,
-          sleeve: (formCategory === 'tops-shirts' ? formSleeve : undefined) as any,
+          collar: (effectiveLegacyCategory === 'tops-shirts' ? formCollar : undefined) as any,
+          sleeve: (effectiveLegacyCategory === 'tops-shirts' ? formSleeve : undefined) as any,
           pattern: formPattern,
           images: entry.images,
           rating: editingProduct ? editingProduct.rating : 4.5,
@@ -3460,60 +3471,6 @@ export const AdminPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* LEGACY STOREFRONT ROUTING */}
-                      <div className="border border-stone-200 bg-stone-50/40 rounded-xl p-4 space-y-3">
-                        <div className="flex items-center justify-between border-b border-stone-200/70 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <LinkIcon className="w-3.5 h-3.5 text-stone-500" />
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-stone-600">Active Storefront Routing (Legacy)</span>
-                          </div>
-                          <span className="text-[9px] text-stone-400 font-mono">Preserved</span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Storefront Category *</label>
-                            <select
-                              value={formCategory}
-                              onChange={(e) => {
-                                const cat = e.target.value;
-                                setFormCategory(cat as any);
-                                // Same generalized "first available sub-type,
-                                // else fall back to the category itself" rule
-                                // Category Master's matrix already encodes —
-                                // e.g. tops-shirts -> tops, dresses -> dresses.
-                                const subs = getAvailableSubTypesForProductType(cat);
-                                setFormSubCategory((subs.length > 0 ? subs[0].id : cat) as any);
-                              }}
-                              className="w-full px-2.5 py-1.5 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white text-stone-800 text-xs"
-                            >
-                              {CANONICAL_PRODUCT_TYPES.map(pt => (
-                                <option key={pt.id} value={pt.id}>{pt.label}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Storefront Sub-Category *</label>
-                            <select
-                              value={formSubCategory}
-                              onChange={(e) => setFormSubCategory(e.target.value as any)}
-                              className="w-full px-2.5 py-1.5 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white text-stone-800 text-xs"
-                            >
-                              {getAvailableSubTypesForProductType(formCategory).length > 0 ? (
-                                getAvailableSubTypesForProductType(formCategory).map(st => (
-                                  <option key={st.id} value={st.id}>{st.label}</option>
-                                ))
-                              ) : (
-                                <option value={formCategory}>
-                                  {CANONICAL_PRODUCT_TYPES.find(pt => pt.id === formCategory)?.label || formCategory}
-                                </option>
-                              )}
-                            </select>
-                          </div>
-                        </div>
-                      </div>
-
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Short Description{!editingProduct && ' *'}</label>
                         <textarea
@@ -3774,7 +3731,7 @@ export const AdminPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {formCategory === 'tops-shirts' && (
+                      {effectiveLegacyCategory === 'tops-shirts' && (
                         <div className="grid grid-cols-2 gap-4 border border-[#E5D2BC]/10 p-3 rounded-lg bg-stone-50">
                           <div className="space-y-1">
                             <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Collar Style *</label>
@@ -3829,7 +3786,7 @@ export const AdminPage: React.FC = () => {
                         <div className="grid grid-cols-3 gap-3">
                           {(formFreeSize
                             ? ['S/M', 'L/XL', 'XXL/3XL']
-                            : formCategory === 'trousers'
+                            : effectiveLegacyCategory === 'trousers'
                             ? ['30', '32', '34', '36', '38']
                             : ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL']
                           ).map((size) => {
