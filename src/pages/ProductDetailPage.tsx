@@ -267,10 +267,13 @@ export const ProductDetailPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Thumbnail strip — no vertical scroll cap on desktop: 6 is the
+          {/* Thumbnail strip — no vertical scroll cap on desktop: 7 is the
               hard max images per product (see AdminPage's own upload
               limit), so all of them always fit without needing to scroll.
-              Horizontal scroll stays for the mobile row layout. */}
+              7 tiles at this fixed w-20/h-26 size plus gap-3 between them
+              sum to just about the main image's own rendered height at
+              typical desktop widths — that's the fill 6 tiles always fell
+              short of. Horizontal scroll stays for the mobile row layout. */}
           <div className="flex md:flex-col gap-3 shrink-0 overflow-x-auto md:overflow-visible py-1">
             {(product.images || []).map((img, idx) => (
               <button

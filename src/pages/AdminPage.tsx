@@ -1739,8 +1739,8 @@ export const AdminPage: React.FC = () => {
 
   const addProcessedFile = (file: File) => {
     setSelectedFiles(prev => {
-      if (formImages.length + prev.length >= 6) {
-        showToast('Maximum 6 images are allowed per product — later photos in this batch were skipped.');
+      if (formImages.length + prev.length >= 7) {
+        showToast('Maximum 7 images are allowed per product — later photos in this batch were skipped.');
         return prev;
       }
       return [...prev, file];
@@ -3625,7 +3625,7 @@ export const AdminPage: React.FC = () => {
 
                           {/* Media for this variant */}
                           <div className="space-y-2">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Media Images (Minimum 1, Maximum 6) *</label>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Product Media Images (Minimum 1, Maximum 7) *</label>
                             <div
                               onClick={() => fileInputRef.current?.click()}
                               onDragOver={handleDragOver}
