@@ -101,6 +101,7 @@ export const CollectionPage: React.FC = () => {
     sleeve: false,
     collar: false,
     dressLength: false,
+    jacketLength: false,
     fabric: false
   });
 
@@ -122,6 +123,7 @@ export const CollectionPage: React.FC = () => {
   const activeSleeves = searchParams.get('sleeve')?.split(',') || [];
   const activeCollars = searchParams.get('collar')?.split(',') || [];
   const activeDressLengths = searchParams.get('dresslength')?.split(',') || [];
+  const activeJacketLengths = searchParams.get('jacketlength')?.split(',') || [];
   const activeFabrics = searchParams.get('fabric')?.split(',') || [];
   const priceMax = searchParams.get('pricemax') ? Number(searchParams.get('pricemax')) : 5000;
 
@@ -130,11 +132,13 @@ export const CollectionPage: React.FC = () => {
     const isShirts = routeInfo.filterProductType === 'tops-shirts';
     const isPants = routeInfo.filterProductType === 'trousers';
     const isDresses = routeInfo.filterProductType === 'dresses';
+    const isJackets = routeInfo.filterProductType === 'jackets';
     return {
       name: routeInfo.h1,
       isShirts,
       isPants,
-      isDresses
+      isDresses,
+      isJackets
     };
   }, [routeInfo]);
 
@@ -279,6 +283,9 @@ export const CollectionPage: React.FC = () => {
     if (activeDressLengths.length > 0) {
       result = result.filter(p => p.dressLength && activeDressLengths.includes(p.dressLength));
     }
+    if (activeJacketLengths.length > 0) {
+      result = result.filter(p => p.jacketLength && activeJacketLengths.includes(p.jacketLength));
+    }
     if (activeFabrics.length > 0) {
       result = result.filter(p => activeFabrics.some(af => p.fabric.toLowerCase().includes(af.toLowerCase())));
     }
@@ -311,6 +318,7 @@ export const CollectionPage: React.FC = () => {
     activeSleeves,
     activeCollars,
     activeDressLengths,
+    activeJacketLengths,
     activeFabrics,
     priceMax
   ]);
@@ -480,9 +488,9 @@ export const CollectionPage: React.FC = () => {
         >
           <SlidersHorizontal className="w-4 h-4 text-[#B08D57]" />
           <span>Filters</span>
-          {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
+          {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
             <span className="bg-[#B08D57] text-white rounded-full w-4 h-4 flex items-center justify-center text-[8px]">
-              {activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)}
+              {activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)}
             </span>
           )}
         </button>
@@ -548,7 +556,7 @@ export const CollectionPage: React.FC = () => {
       </div>
 
       {/* Selected Filter Chips Row */}
-      {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
+      {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
         <div className="flex flex-wrap items-center gap-2 bg-[#F4E6D7]/10 p-3 rounded border border-[#E5D2BC]/20 text-xs font-sans">
           <span className="font-bold text-[#2A211C]/60 uppercase tracking-widest text-[10px]">Active Filters:</span>
           
@@ -1101,6 +1109,34 @@ export const CollectionPage: React.FC = () => {
                               className="rounded border-[#E5D2BC] text-[#B08D57] focus:ring-[#B08D57] w-4 h-4"
                             />
                             <span className="font-medium">{dl}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 8c. Jacket Length (Jackets only) */}
+                {(currentCategory.isJackets) && (
+                  <div className="border-b border-[#E5D2BC]/20 pb-4">
+                    <button
+                      onClick={() => toggleAccordion('jacketLength')}
+                      className="w-full flex justify-between items-center font-sans text-xs font-bold uppercase tracking-widest mb-3"
+                    >
+                      <span>Jacket Length</span>
+                      {expandedFilters.jacketLength ? <ChevronUp className="w-3.5 h-3.5 text-[#E5D2BC]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#E5D2BC]" />}
+                    </button>
+                    {expandedFilters.jacketLength && (
+                      <div className="space-y-2 pl-1">
+                        {['Cropped', 'Waist', 'Hip', 'Mid-Thigh', 'Above Knee', 'Knee', 'Midi', 'Maxi'].map(jl => (
+                          <label key={jl} className="flex items-center gap-2.5 text-xs font-sans cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={activeJacketLengths.includes(jl)}
+                              onChange={() => toggleFilterValue('jacketlength', jl, activeJacketLengths)}
+                              className="rounded border-[#E5D2BC] text-[#B08D57] focus:ring-[#B08D57] w-4 h-4"
+                            />
+                            <span className="font-medium">{jl}</span>
                           </label>
                         ))}
                       </div>

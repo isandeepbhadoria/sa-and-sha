@@ -372,6 +372,15 @@ export const ProductDetailPage: React.FC = () => {
             </div>
           )}
 
+          {/* Jacket Length — only set (and only meaningful) for Jackets. */}
+          {product.jacketLength && (
+            <div>
+              <span className="text-[11px] font-sans font-bold uppercase tracking-widest text-[#2A211C]/60">
+                Jacket Length: <strong className="text-[#2A211C]">{product.jacketLength}</strong>
+              </span>
+            </div>
+          )}
+
           {/* Fabric Color display — falls back to `color` for legacy
               products saved before Fabric Color/Print Name were split. The
               flat hex swatch dot only makes sense for a genuine solid

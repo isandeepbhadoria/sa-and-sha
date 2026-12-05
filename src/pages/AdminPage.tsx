@@ -470,6 +470,7 @@ export const AdminPage: React.FC = () => {
   const [formCollar, setFormCollar] = useState<string>('Spread');
   const [formSleeve, setFormSleeve] = useState<string>('Full Sleeve');
   const [formDressLength, setFormDressLength] = useState<string>('');
+  const [formJacketLength, setFormJacketLength] = useState<string>('');
   const [formPattern, setFormPattern] = useState<'Solid' | 'Striped' | 'Printed' | 'Checked'>('Solid');
   // One ordered list for this variant's media — an already-uploaded image
   // (its Storage/CDN URL) or a pending local file not yet uploaded — so the
@@ -1521,6 +1522,7 @@ export const AdminPage: React.FC = () => {
       setFormCollar(product.collar || 'Spread');
       setFormSleeve(product.sleeve || 'Full Sleeve');
       setFormDressLength(product.dressLength || '');
+      setFormJacketLength(product.jacketLength || '');
       setFormPattern(product.pattern || 'Solid');
       setFormMediaSlots((product.images || []).map((url, i) => ({ id: `uploaded-${i}-${url}`, kind: 'uploaded', url })));
       setFormDescription(product.description || '');
@@ -1556,6 +1558,7 @@ export const AdminPage: React.FC = () => {
       setFormCollar('Spread');
       setFormSleeve('Full Sleeve');
       setFormDressLength('');
+      setFormJacketLength('');
       setFormPattern('Solid');
       setFormMediaSlots([]);
       setFormDescription('');
@@ -1918,6 +1921,7 @@ export const AdminPage: React.FC = () => {
       if (!formCompareAtPrice || isNaN(Number(formCompareAtPrice))) missingFields.push('Discounted / Compare At Price');
       if (!formFabric.trim()) missingFields.push('Fabric Material Specifications');
       if (effectiveLegacyCategory === 'dresses' && !formDressLength) missingFields.push('Dress Length');
+      if (effectiveLegacyCategory === 'jackets' && !formJacketLength) missingFields.push('Jacket Length');
     }
     if (!formPrice || isNaN(Number(formPrice))) missingFields.push('Price (INR)');
     if (formSizes.length === 0) missingFields.push('Available Sizes');
@@ -2167,6 +2171,7 @@ export const AdminPage: React.FC = () => {
           collar: (effectiveLegacyCategory === 'tops-shirts' ? formCollar : undefined) as any,
           sleeve: (effectiveLegacyCategory === 'tops-shirts' ? formSleeve : undefined) as any,
           dressLength: (effectiveLegacyCategory === 'dresses' ? (formDressLength || undefined) : undefined) as any,
+          jacketLength: (effectiveLegacyCategory === 'jackets' ? (formJacketLength || undefined) : undefined) as any,
           pattern: formPattern,
           images: entry.images,
           rating: editingProduct ? editingProduct.rating : 4.5,
@@ -3936,6 +3941,29 @@ export const AdminPage: React.FC = () => {
                               <option value="Midaxi">Midaxi</option>
                               <option value="Maxi">Maxi</option>
                               <option value="Floor">Floor</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+
+                      {effectiveLegacyCategory === 'jackets' && (
+                        <div className="border border-[#E5D2BC]/10 p-3 rounded-lg bg-stone-50">
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Jacket Length{!editingProduct && ' *'}</label>
+                            <select
+                              value={formJacketLength}
+                              onChange={(e) => setFormJacketLength(e.target.value)}
+                              className="w-full px-2 py-1.5 border border-stone-200 rounded focus:outline-none bg-white text-stone-800"
+                            >
+                              <option value="">-- Select Jacket Length --</option>
+                              <option value="Cropped">Cropped</option>
+                              <option value="Waist">Waist</option>
+                              <option value="Hip">Hip</option>
+                              <option value="Mid-Thigh">Mid-Thigh</option>
+                              <option value="Above Knee">Above Knee</option>
+                              <option value="Knee">Knee</option>
+                              <option value="Midi">Midi</option>
+                              <option value="Maxi">Maxi</option>
                             </select>
                           </div>
                         </div>

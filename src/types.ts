@@ -55,6 +55,7 @@ export interface Product {
   collar?: 'Spread' | 'Cutaway' | 'Mandarin' | 'Polo Collar';
   sleeve?: 'Full Sleeve' | 'Half Sleeve';
   dressLength?: 'Mini' | 'Cocktail' | 'Knee' | 'Tea' | 'Midi' | 'Midaxi' | 'Maxi' | 'Floor';
+  jacketLength?: 'Cropped' | 'Waist' | 'Hip' | 'Mid-Thigh' | 'Above Knee' | 'Knee' | 'Midi' | 'Maxi';
   pattern: 'Solid' | 'Striped' | 'Printed' | 'Checked';
   images: string[];
   rating: number;
