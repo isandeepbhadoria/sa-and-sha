@@ -182,6 +182,7 @@ export const AdminPage: React.FC = () => {
   // Auth state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
     if (isPreviewEnvironment()) {
@@ -2648,14 +2649,23 @@ export const AdminPage: React.FC = () => {
                   <div className="relative">
                     <KeyRound className="absolute left-3 top-3 w-4 h-4 text-stone-400" />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full pl-9 pr-3 py-2.5 rounded border border-[#E5D2BC]/30 focus:outline-none focus:ring-1 focus:ring-[#B08D57] focus:border-[#B08D57] bg-stone-50 text-[#2A211C] font-medium"
+                      className="w-full pl-9 pr-10 py-2.5 rounded border border-[#E5D2BC]/30 focus:outline-none focus:ring-1 focus:ring-[#B08D57] focus:border-[#B08D57] bg-stone-50 text-[#2A211C] font-medium"
                       id="admin-password-input"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(prev => !prev)}
+                      tabIndex={-1}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-3 text-stone-400 hover:text-[#B08D57] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
 
