@@ -1674,6 +1674,13 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
               These {CATEGORY_TILE_DEFAULTS.length} categories mirror your catalog taxonomy and can't be added, removed, or
               relinked here — only each tile's photo. Any category left untouched keeps its default placeholder photo.
             </p>
+            <p className="text-xs text-stone-600 font-sans mt-2 p-2.5 bg-[#FAF7F2] border border-[#E5D2BC]/40 rounded">
+              <strong className="text-[#2A211C]">Recommended: a portrait photo close to 4:5 (e.g. 1000 × 1250px)</strong>,
+              subject centered, at least 400 × 400px. Unlike Hero/Instagram/Reels, there's no exact size requirement here —
+              these tiles crop automatically (center-cropped, like a cover photo) to fit the grid card, which is roughly
+              tall-and-narrow on phones and closer to square on desktop. A very wide/landscape photo will have its sides
+              trimmed more aggressively, so portrait or square works best.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
