@@ -1,15 +1,16 @@
 import React, { useCallback, useState } from "react";
 import Cropper, { Area } from "react-easy-crop";
 import { X, Check } from "lucide-react";
-import { HERO_CANONICAL_WIDTH, HERO_CANONICAL_HEIGHT } from "../../types/homepageMedia";
 
-interface HeroImageCropModalProps {
+interface HomepageImageCropModalProps {
   imageSrc: string;
+  targetWidth: number;
+  targetHeight: number;
+  title: string;
+  fileName: string;
   onCancel: () => void;
   onConfirm: (file: File) => void;
 }
-
-const ASPECT = HERO_CANONICAL_WIDTH / HERO_CANONICAL_HEIGHT;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -20,25 +21,21 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-async function cropToCanonicalWebp(imageSrc: string, area: Area): Promise<File> {
+async function cropToCanonicalWebp(
+  imageSrc: string,
+  area: Area,
+  targetWidth: number,
+  targetHeight: number,
+  fileName: string
+): Promise<File> {
   const image = await loadImage(imageSrc);
   const canvas = document.createElement("canvas");
-  canvas.width = HERO_CANONICAL_WIDTH;
-  canvas.height = HERO_CANONICAL_HEIGHT;
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not get canvas context.");
 
-  ctx.drawImage(
-    image,
-    area.x,
-    area.y,
-    area.width,
-    area.height,
-    0,
-    0,
-    HERO_CANONICAL_WIDTH,
-    HERO_CANONICAL_HEIGHT
-  );
+  ctx.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, targetWidth, targetHeight);
 
   const blob: Blob = await new Promise((resolve, reject) => {
     canvas.toBlob(
@@ -48,18 +45,32 @@ async function cropToCanonicalWebp(imageSrc: string, area: Area): Promise<File> 
     );
   });
 
-  return new File([blob], "hero-banner.webp", { type: "image/webp" });
+  return new File([blob], fileName, { type: "image/webp" });
 }
 
-// Fixed 2400×1000 crop — lets an oversized or wrong-ratio upload be
-// cropped down (never upscaled) and always exports as WebP, so a hero
-// banner is small/fast regardless of what the admin originally uploaded.
-export const HeroImageCropModal: React.FC<HeroImageCropModalProps> = ({ imageSrc, onCancel, onConfirm }) => {
+// Fixed-size crop for Homepage Media CMS uploads (Hero banner, Category Tiles)
+// — lets an oversized or wrong-ratio upload be cropped down (never upscaled)
+// and always exports as WebP, so the result is small/fast regardless of what
+// was originally uploaded. Parameterized by target size so both sections
+// (2400×1000 hero, 1000×1250 category tile) share one implementation. Distinct
+// from the unrelated product-photo ImageCropModal (3:4, JPEG) used elsewhere
+// in the admin product form.
+export const HomepageImageCropModal: React.FC<HomepageImageCropModalProps> = ({
+  imageSrc,
+  targetWidth,
+  targetHeight,
+  title,
+  fileName,
+  onCancel,
+  onConfirm
+}) => {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const aspect = targetWidth / targetHeight;
 
   const onCropComplete = useCallback((_croppedArea: Area, croppedAreaPixelsValue: Area) => {
     setCroppedAreaPixels(croppedAreaPixelsValue);
@@ -70,7 +81,7 @@ export const HeroImageCropModal: React.FC<HeroImageCropModalProps> = ({ imageSrc
     setIsProcessing(true);
     setError(null);
     try {
-      const file = await cropToCanonicalWebp(imageSrc, croppedAreaPixels);
+      const file = await cropToCanonicalWebp(imageSrc, croppedAreaPixels, targetWidth, targetHeight, fileName);
       onConfirm(file);
     } catch (e: any) {
       setError(e?.message || "Failed to process the cropped image. Please try again.");
@@ -84,10 +95,10 @@ export const HeroImageCropModal: React.FC<HeroImageCropModalProps> = ({ imageSrc
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200">
           <div>
-            <h3 className="font-bold text-sm text-stone-900">Crop Banner Image</h3>
+            <h3 className="font-bold text-sm text-stone-900">{title}</h3>
             <p className="text-xs text-stone-500 mt-0.5">
               Position and zoom so the important part of the image sits inside the frame. Output will be exactly{" "}
-              {HERO_CANONICAL_WIDTH} × {HERO_CANONICAL_HEIGHT}px.
+              {targetWidth} × {targetHeight}px.
             </p>
           </div>
           <button
@@ -105,7 +116,7 @@ export const HeroImageCropModal: React.FC<HeroImageCropModalProps> = ({ imageSrc
             image={imageSrc}
             crop={crop}
             zoom={zoom}
-            aspect={ASPECT}
+            aspect={aspect}
             onCropChange={setCrop}
             onZoomChange={setZoom}
             onCropComplete={onCropComplete}

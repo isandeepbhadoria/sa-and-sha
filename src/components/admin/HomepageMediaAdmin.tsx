@@ -34,6 +34,8 @@ import {
   INSTAGRAM_CANONICAL_HEIGHT,
   CATEGORY_TILE_MIN_WIDTH,
   CATEGORY_TILE_MIN_HEIGHT,
+  CATEGORY_TILE_CANONICAL_WIDTH,
+  CATEGORY_TILE_CANONICAL_HEIGHT,
   DEFAULT_FALLBACK_HERO_SLIDES,
   DEFAULT_HERO_SLIDER_SETTINGS,
   DEFAULT_FALLBACK_INSTAGRAM_ITEMS,
@@ -42,7 +44,7 @@ import {
 } from "../../types/homepageMedia";
 import { CATEGORY_TILE_DEFAULTS } from "../../config/categoryTileDefaults";
 import { auth } from "../../lib/firebase";
-import { HeroImageCropModal } from "./HeroImageCropModal";
+import { HomepageImageCropModal } from "./HomepageImageCropModal";
 
 interface HomepageMediaAdminProps {
   getAdminAuthToken?: (forceRefresh?: boolean) => Promise<string | null>;
@@ -83,6 +85,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [heroCropState, setHeroCropState] = useState<{ slideIndex: number; imageSrc: string } | null>(null);
+  const [categoryTileCropState, setCategoryTileCropState] = useState<{ categoryId: string; imageSrc: string } | null>(null);
 
   const getToken = async (): Promise<string | null> => {
     if (getAdminAuthToken) {
@@ -365,6 +368,88 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
             : s
         )
       }));
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // CATEGORY TILES: PICK → VALIDATE MINIMUM RESOLUTION → CROP → UPLOAD
+  // ---------------------------------------------------------------------------
+
+  const handleCategoryTileFileSelect = (file: File, categoryId: string) => {
+    setUploadErrors((prev) => ({ ...prev, [categoryId]: "" }));
+
+    const maxBytes = 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      const err = `File exceeds 5MB limit. Your file is ${(file.size / (1024 * 1024)).toFixed(1)}MB.`;
+      setUploadErrors((prev) => ({ ...prev, [categoryId]: err }));
+      notify("error", err);
+      return;
+    }
+
+    const allowedMimes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedMimes.includes(file.type)) {
+      const err = "Invalid image format. Only JPG, PNG, and WEBP are supported.";
+      setUploadErrors((prev) => ({ ...prev, [categoryId]: err }));
+      notify("error", err);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+
+      if (width < CATEGORY_TILE_CANONICAL_WIDTH || height < CATEGORY_TILE_CANONICAL_HEIGHT) {
+        URL.revokeObjectURL(objectUrl);
+        const err = `Image resolution doesn't meet the requirement — it must be at least ${CATEGORY_TILE_CANONICAL_WIDTH} × ${CATEGORY_TILE_CANONICAL_HEIGHT}px. Your image is ${width} × ${height}px. Please upload a higher-resolution image.`;
+        setUploadErrors((prev) => ({ ...prev, [categoryId]: err }));
+        notify("error", err);
+        return;
+      }
+
+      setCategoryTileCropState({ categoryId, imageSrc: objectUrl });
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      const err = "Failed to load image for validation. File might be corrupted.";
+      setUploadErrors((prev) => ({ ...prev, [categoryId]: err }));
+      notify("error", err);
+    };
+
+    img.src = objectUrl;
+  };
+
+  const handleCategoryTileCropCancel = () => {
+    if (categoryTileCropState) URL.revokeObjectURL(categoryTileCropState.imageSrc);
+    setCategoryTileCropState(null);
+  };
+
+  const handleCategoryTileCropConfirm = (croppedFile: File) => {
+    if (!categoryTileCropState) return;
+    const { categoryId, imageSrc } = categoryTileCropState;
+    URL.revokeObjectURL(imageSrc);
+    setCategoryTileCropState(null);
+
+    handleFileUpload(croppedFile, "category_tile", categoryId, (newUrl, w, h, size, sPath) => {
+      setCategoryTilesConfig((prev) => {
+        const now = new Date().toISOString();
+        const existingIdx = prev.items.findIndex((it) => it.id === categoryId);
+        const newItem: CategoryTileImage = {
+          id: categoryId,
+          image: newUrl,
+          storagePath: sPath,
+          width: w || CATEGORY_TILE_CANONICAL_WIDTH,
+          height: h || CATEGORY_TILE_CANONICAL_HEIGHT,
+          fileSize: size,
+          updatedAt: now
+        };
+        const items =
+          existingIdx >= 0 ? prev.items.map((it, i) => (i === existingIdx ? newItem : it)) : [...prev.items, newItem];
+        return { ...prev, items };
+      });
     });
   };
 
@@ -1680,11 +1765,9 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
               relinked here — only each tile's photo. Any category left untouched keeps its default placeholder photo.
             </p>
             <p className="text-xs text-stone-600 font-sans mt-2 p-2.5 bg-[#FAF7F2] border border-[#E5D2BC]/40 rounded">
-              <strong className="text-[#2A211C]">Recommended: a portrait photo close to 4:5 (e.g. 1000 × 1250px)</strong>,
-              subject centered, at least 400 × 400px. Unlike Hero/Instagram/Reels, there's no exact size requirement here —
-              these tiles crop automatically (center-cropped, like a cover photo) to fit the grid card, which is roughly
-              tall-and-narrow on phones and closer to square on desktop. A very wide/landscape photo will have its sides
-              trimmed more aggressively, so portrait or square works best.
+              <strong className="text-[#2A211C]">Upload a photo at least {CATEGORY_TILE_CANONICAL_WIDTH} × {CATEGORY_TILE_CANONICAL_HEIGHT}px</strong> —
+              you'll crop it to a 4:5 portrait frame (matching the grid card) before it's saved, same as the Hero Banner.
+              A smaller image is rejected with an error so you know to upload a higher-resolution photo instead.
             </p>
           </div>
 
@@ -1744,39 +1827,16 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
 
                   <label className="w-full py-1.5 px-2 border border-dashed border-stone-300 hover:border-[#B08D57] rounded text-[10px] font-bold text-stone-700 bg-stone-50 hover:bg-[#FAF7F2] transition-colors flex items-center justify-center gap-1 cursor-pointer">
                     <Upload className="w-3 h-3" />
-                    <span>Upload Photo</span>
+                    <span>Upload Photo (crop to {CATEGORY_TILE_CANONICAL_WIDTH} × {CATEGORY_TILE_CANONICAL_HEIGHT})</span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       className="hidden"
                       onChange={(e) => {
                         if (e.target.files && e.target.files[0]) {
-                          handleFileUpload(
-                            e.target.files[0],
-                            "category_tile",
-                            def.id,
-                            (newUrl, w, h, size, sPath) => {
-                              setCategoryTilesConfig((prev) => {
-                                const now = new Date().toISOString();
-                                const existingIdx = prev.items.findIndex((it) => it.id === def.id);
-                                const newItem: CategoryTileImage = {
-                                  id: def.id,
-                                  image: newUrl,
-                                  storagePath: sPath,
-                                  width: w,
-                                  height: h,
-                                  fileSize: size,
-                                  updatedAt: now
-                                };
-                                const items =
-                                  existingIdx >= 0
-                                    ? prev.items.map((it, i) => (i === existingIdx ? newItem : it))
-                                    : [...prev.items, newItem];
-                                return { ...prev, items };
-                              });
-                            }
-                          );
+                          handleCategoryTileFileSelect(e.target.files[0], def.id);
                         }
+                        e.target.value = "";
                       }}
                     />
                   </label>
@@ -1800,10 +1860,26 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
       )}
 
       {heroCropState && (
-        <HeroImageCropModal
+        <HomepageImageCropModal
           imageSrc={heroCropState.imageSrc}
+          targetWidth={HERO_CANONICAL_WIDTH}
+          targetHeight={HERO_CANONICAL_HEIGHT}
+          title="Crop Banner Image"
+          fileName="hero-banner.webp"
           onCancel={handleHeroCropCancel}
           onConfirm={handleHeroCropConfirm}
+        />
+      )}
+
+      {categoryTileCropState && (
+        <HomepageImageCropModal
+          imageSrc={categoryTileCropState.imageSrc}
+          targetWidth={CATEGORY_TILE_CANONICAL_WIDTH}
+          targetHeight={CATEGORY_TILE_CANONICAL_HEIGHT}
+          title="Crop Category Tile Image"
+          fileName="category-tile.webp"
+          onCancel={handleCategoryTileCropCancel}
+          onConfirm={handleCategoryTileCropConfirm}
         />
       )}
     </div>

@@ -10,14 +10,10 @@ interface HeroSliderProps {
 
 export const HeroSlider: React.FC<HeroSliderProps> = ({ initialConfig }) => {
   const navigate = useNavigate();
-  const [config, setConfig] = useState<HeroSliderConfig>(
-    initialConfig || {
-      settings: DEFAULT_HERO_SLIDER_SETTINGS,
-      slides: DEFAULT_FALLBACK_HERO_SLIDES,
-      updatedAt: new Date().toISOString(),
-      updatedBy: "system"
-    }
-  );
+  // No config yet means "still loading" — render a blank panel instead of the
+  // stock fallback photos, so visitors never see an old placeholder image
+  // flash before the real admin-uploaded banner arrives from the API.
+  const [config, setConfig] = useState<HeroSliderConfig | null>(initialConfig || null);
 
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -34,30 +30,48 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialConfig }) => {
     return () => mediaQuery.removeEventListener("change", handler);
   }, []);
 
-  // Fetch updated config from public API if initialConfig wasn't provided or to sync
+  // Fetch updated config from public API if initialConfig wasn't provided or to sync.
+  // Only fall back to the stock default slides if the API call actually fails or
+  // comes back empty — never as the initial render state while it's in flight.
   useEffect(() => {
+    if (initialConfig) return;
     let mounted = true;
     fetch("/api/homepage-media")
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((data) => {
-        if (mounted && data.success && data.data?.hero) {
+        if (!mounted) return;
+        if (data.success && data.data?.hero) {
           setConfig(data.data.hero);
+        } else {
+          setConfig({
+            settings: DEFAULT_HERO_SLIDER_SETTINGS,
+            slides: DEFAULT_FALLBACK_HERO_SLIDES,
+            updatedAt: new Date().toISOString(),
+            updatedBy: "system"
+          });
         }
       })
-      .catch((_err) => {
-        // Fallback remains active
+      .catch(() => {
+        if (mounted) {
+          setConfig({
+            settings: DEFAULT_HERO_SLIDER_SETTINGS,
+            slides: DEFAULT_FALLBACK_HERO_SLIDES,
+            updatedAt: new Date().toISOString(),
+            updatedBy: "system"
+          });
+        }
       });
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [initialConfig]);
 
-  const activeSlides = (config.slides || [])
+  const activeSlides = (config?.slides || [])
     .filter((s) => s.enabled !== false)
     .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
 
   const slidesToRender = activeSlides.length > 0 ? activeSlides : DEFAULT_FALLBACK_HERO_SLIDES;
-  const isMultiSlide = slidesToRender.length > 1;
+  const isMultiSlide = config !== null && slidesToRender.length > 1;
 
   const nextSlide = useCallback(() => {
     setCurrentSlide((prev) => (prev + 1) % slidesToRender.length);
@@ -69,7 +83,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialConfig }) => {
 
   // Autoplay loop
   useEffect(() => {
-    if (!isMultiSlide || isPaused || prefersReducedMotion || config.settings.autoplay === false) {
+    if (!config || !isMultiSlide || isPaused || prefersReducedMotion || config.settings.autoplay === false) {
       return;
     }
 
@@ -79,7 +93,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialConfig }) => {
     }, intervalMs);
 
     return () => clearInterval(timer);
-  }, [isMultiSlide, isPaused, prefersReducedMotion, config.settings.autoplay, config.settings.slideInterval, nextSlide]);
+  }, [config, isMultiSlide, isPaused, prefersReducedMotion, nextSlide]);
 
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -143,30 +157,33 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialConfig }) => {
                  h-[420px] min-[400px]:h-[440px] sm:h-[480px] md:h-[500px] lg:h-[540px] xl:h-[550px] min-[1400px]:h-[570px] 2xl:h-[600px] max-h-[600px]
                  flex items-center justify-center select-none"
     >
-      {/* Background Slides */}
-      <AnimatePresence mode={prefersReducedMotion ? "sync" : "wait"}>
-        <motion.div
-          key={currentItem.id || currentSlide}
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.8 }}
-          animate={{ opacity: 1 }}
-          exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.8 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.5 }}
-          onClick={() => {
-            if (currentItem.redirectUrl) handleCtaClick(currentItem.redirectUrl);
-          }}
-          className={`absolute inset-0 w-full h-full ${currentItem.redirectUrl ? "cursor-pointer" : ""}`}
-        >
-          <img
-            src={currentItem.image}
-            alt={currentItem.altText || "Sa and Sha Editorial Banner"}
-            loading={currentSlide === 0 ? "eager" : "lazy"}
-            style={{
-              objectPosition: `${currentItem.focalPosition?.x ?? 50}% ${currentItem.focalPosition?.y ?? 50}%`
+      {/* Background Slides — nothing is rendered until the real config has loaded,
+          so visitors never see the stock fallback photo flash in first. */}
+      {config && (
+        <AnimatePresence mode={prefersReducedMotion ? "sync" : "wait"}>
+          <motion.div
+            key={currentItem.id || currentSlide}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.8 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.8 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.5 }}
+            onClick={() => {
+              if (currentItem.redirectUrl) handleCtaClick(currentItem.redirectUrl);
             }}
-            className="w-full h-full object-cover"
-          />
-        </motion.div>
-      </AnimatePresence>
+            className={`absolute inset-0 w-full h-full ${currentItem.redirectUrl ? "cursor-pointer" : ""}`}
+          >
+            <img
+              src={currentItem.image}
+              alt={currentItem.altText || "Sa and Sha Editorial Banner"}
+              loading={currentSlide === 0 ? "eager" : "lazy"}
+              style={{
+                objectPosition: `${currentItem.focalPosition?.x ?? 50}% ${currentItem.focalPosition?.y ?? 50}%`
+              }}
+              className="w-full h-full object-cover"
+            />
+          </motion.div>
+        </AnimatePresence>
+      )}
 
       {/* Multi-Slide Carousel Controls (Rendered ONLY when 2 or more active slides exist) */}
       {isMultiSlide && (

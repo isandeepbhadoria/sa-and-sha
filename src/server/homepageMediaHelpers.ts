@@ -484,7 +484,9 @@ export function inspectAndValidateMediaUpload(
       };
     }
   } else if (targetSection === "category_tile") {
-    // Rendered with object-cover (crop-tolerant) — only enforce a sane minimum, no exact ratio.
+    // The admin crop tool always exports exactly CATEGORY_TILE_CANONICAL_WIDTH/HEIGHT
+    // (same values as CATEGORY_TILE_MIN_WIDTH/HEIGHT); this is a floor rather than an
+    // exact-match check since the tile is rendered with object-cover (crop-tolerant).
     if (width < CATEGORY_TILE_MIN_WIDTH || height < CATEGORY_TILE_MIN_HEIGHT) {
       return {
         valid: false,

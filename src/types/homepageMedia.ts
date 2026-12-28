@@ -152,11 +152,14 @@ export const REEL_POSTER_CANONICAL_WIDTH = 1080;
 export const REEL_POSTER_CANONICAL_HEIGHT = 1920;
 export const REEL_RECOMMENDED_WIDTH = 1080;
 export const REEL_RECOMMENDED_HEIGHT = 1920;
-// Category tile photos render with object-cover (crop-tolerant), so unlike
-// Hero/Instagram/Reel-poster there's no exact canonical size to enforce —
-// just a sane floor so an accidental tiny/thumbnail upload gets rejected.
-export const CATEGORY_TILE_MIN_WIDTH = 400;
-export const CATEGORY_TILE_MIN_HEIGHT = 400;
+// Category tiles render at a 4:5 aspect (see HomePage.tsx's `aspect-[4/5]`
+// tile image). The admin crop tool always exports exactly this size, same
+// pattern as Hero/Instagram/Reel-poster.
+export const CATEGORY_TILE_CANONICAL_WIDTH = 1000;
+export const CATEGORY_TILE_CANONICAL_HEIGHT = 1250;
+// Kept as the pre-crop "is this even big enough to crop from" floor.
+export const CATEGORY_TILE_MIN_WIDTH = CATEGORY_TILE_CANONICAL_WIDTH;
+export const CATEGORY_TILE_MIN_HEIGHT = CATEGORY_TILE_CANONICAL_HEIGHT;
 
 export const BRAND_INSTAGRAM_URL = "https://www.instagram.com/_saandsha";
 
