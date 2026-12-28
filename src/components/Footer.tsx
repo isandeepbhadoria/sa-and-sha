@@ -104,9 +104,6 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2 text-xs font-sans text-[#FBF6EE]/70">
               <li>
-                <Link to="/shop/product/trousers" className="hover:text-white transition-colors">Trousers</Link>
-              </li>
-              <li>
                 <Link to="/shop/product/jackets" className="hover:text-white transition-colors">Jackets</Link>
               </li>
               <li>

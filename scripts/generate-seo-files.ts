@@ -152,7 +152,7 @@ Sitemap: https://www.sa-and-sha.com/sitemap.xml`;
       staticAndCategoryUrls.push(`https://www.sa-and-sha.com/shop/collection/${collectionId}`);
     }
 
-    const productTypes = ["dresses", "tops-shirts", "shorts-skirts", "co-ord-sets", "trousers", "jackets", "bags-pouches"];
+    const productTypes = ["dresses", "tops-shirts", "shorts-skirts", "co-ord-sets", "jackets", "bags-pouches"];
     for (const productTypeId of productTypes) {
       staticAndCategoryUrls.push(`https://www.sa-and-sha.com/shop/product/${productTypeId}`);
     }

@@ -230,7 +230,7 @@ export const PrivacyPolicyPage: React.FC = () => {
                   <Truck className="w-4 h-4 text-[#B08D57]" /> C. Order, Shipping & GST Information
                 </h3>
                 <p className="text-stone-700">
-                  Purchased items (shirts, trousers, chinos), sizing selections, subtotal and tax amounts, store credit/rewards redemption history, shipping address (recipient name, house/flat number, street, city, state, pin code, landmark), delivery telephone number, tracking tokens, and optional GSTIN (Goods and Services Tax Identification Number) and legal company name for B2B tax invoicing.
+                  Purchased items (dresses, tops & shirts, co-ord sets), sizing selections, subtotal and tax amounts, store credit/rewards redemption history, shipping address (recipient name, house/flat number, street, city, state, pin code, landmark), delivery telephone number, tracking tokens, and optional GSTIN (Goods and Services Tax Identification Number) and legal company name for B2B tax invoicing.
                 </p>
               </div>
 

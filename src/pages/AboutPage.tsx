@@ -234,7 +234,7 @@ export const AboutPage: React.FC = () => {
               Sa and Sha is designed for a way of dressing that values ease without giving up refinement.
             </p>
             <p>
-              From dresses and co-ord sets to everyday tops and trousers, our approach is to create pieces that transition naturally through the day — uncomplicated, comfortable and distinctly considered.
+              From dresses and co-ord sets to everyday tops and jackets, our approach is to create pieces that transition naturally through the day — uncomplicated, comfortable and distinctly considered.
             </p>
           </div>
           <div className="pt-2">

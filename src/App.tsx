@@ -164,7 +164,9 @@ export default function App() {
               {/* Convenience aliases to canonical product routes */}
               <Route path="/shop/tops-shirts" element={<Navigate to="/shop/product/tops-shirts" replace />} />
               <Route path="/shop/shorts-skirts" element={<Navigate to="/shop/product/shorts-skirts" replace />} />
-              <Route path="/shop/trousers" element={<Navigate to="/shop/product/trousers" replace />} />
+              {/* Trousers is no longer a sold category — send any old link (bookmarked or indexed) to the full shop instead of a 404. */}
+              <Route path="/shop/trousers" element={<Navigate to="/shop/all" replace />} />
+              <Route path="/shop/product/trousers" element={<Navigate to="/shop/all" replace />} />
               <Route path="/shop/jackets" element={<Navigate to="/shop/product/jackets" replace />} />
               <Route path="/shop/bags-pouches" element={<Navigate to="/shop/product/bags-pouches" replace />} />
               <Route path="/shop/tops" element={<Navigate to="/shop/product/tops-shirts/tops" replace />} />

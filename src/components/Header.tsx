@@ -299,17 +299,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
 
                         <li>
                           <Link
-                            to="/shop/product/trousers"
-                            onClick={() => setIsDesktopShopOpen(false)}
-                            className="flex items-center justify-between text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
-                          >
-                            <span>Trousers</span>
-                            <span className="text-[9px] bg-[#E5D2BC]/30 text-[#2A211C]/75 px-1.5 py-0.5 rounded font-sans tracking-wide">Coming Soon</span>
-                          </Link>
-                        </li>
-
-                        <li>
-                          <Link
                             to="/shop/product/jackets"
                             onClick={() => setIsDesktopShopOpen(false)}
                             className="flex items-center justify-between text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
@@ -753,14 +742,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                           className="block py-1.5 min-h-[38px] hover:text-[#B08D57]"
                         >
                           Co-Ord Sets
-                        </Link>
-
-                        <Link
-                          to="/shop/product/trousers"
-                          onClick={() => setIsMobileMenuOpen(false)}
-                          className="block py-1.5 min-h-[38px] hover:text-[#B08D57]"
-                        >
-                          Trousers
                         </Link>
 
                         <Link

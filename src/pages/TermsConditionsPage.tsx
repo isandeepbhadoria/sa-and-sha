@@ -296,7 +296,7 @@ export const TermsConditionsPage: React.FC = () => {
               </h2>
             </div>
             <p>
-              Sa and Sha specializes in ladies apparel including dresses, tops & shirts, shorts & skirts, co-ord sets, trousers, jackets, and bags & pouches.
+              Sa and Sha specializes in ladies apparel including dresses, tops & shirts, shorts & skirts, co-ord sets, jackets, and bags & pouches.
             </p>
             <div className="p-3 bg-[#FBF6EE]/50 rounded border border-[#E5D2BC]/20 space-y-2">
               <strong className="text-[#2A211C] font-bold block text-xs uppercase tracking-wider">

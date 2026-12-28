@@ -1606,14 +1606,13 @@ const SHOP_ALIAS_SLUGS = ["tops"];
 
 // Used to seed the very first liveCategorySlugs value (before the initial
 // refresh completes) and as a safety net if Firestore is ever unreachable —
-// the exact same 7 product-type ids the old hardcoded VALID_CATEGORIES
-// array had, and what Category Master's seed also writes by default.
+// the same product-type ids the old hardcoded VALID_CATEGORIES array had,
+// and what Category Master's seed also writes by default.
 const FALLBACK_PRODUCT_TYPE_SLUGS = [
   "dresses",
   "tops-shirts",
   "shorts-skirts",
   "co-ord-sets",
-  "trousers",
   "jackets",
   "bags-pouches"
 ];
@@ -15074,7 +15073,6 @@ async function startServer() {
         "/shop/product/tops-shirts",
         "/shop/product/shorts-skirts",
         "/shop/product/co-ord-sets",
-        "/shop/product/trousers",
         "/shop/product/jackets",
         "/shop/product/bags-pouches",
         // Subtypes

@@ -13,6 +13,8 @@ describe('PHASE 10.5D.3A.14 — Navigation UI Redesign Verification', () => {
   const footerFile = fs.readFileSync(path.resolve(__dirname, '../../components/Footer.tsx'), 'utf-8');
   const homePageFile = fs.readFileSync(path.resolve(__dirname, '../../pages/HomePage.tsx'), 'utf-8');
   const collectionPageFile = fs.readFileSync(path.resolve(__dirname, '../../pages/CollectionPage.tsx'), 'utf-8');
+  // Category tile links live in this config, not inlined in HomePage.tsx — see categoryTileDefaults.ts.
+  const categoryTileDefaultsFile = fs.readFileSync(path.resolve(__dirname, '../../config/categoryTileDefaults.ts'), 'utf-8');
 
   it('1. Header Desktop Mega Menu exposes canonical Shop by Category dimensions', () => {
     // Check Mega Menu headings
@@ -28,7 +30,6 @@ describe('PHASE 10.5D.3A.14 — Navigation UI Redesign Verification', () => {
     expect(headerFile).toContain('/shop/product/shorts-skirts/shorts');
     expect(headerFile).toContain('/shop/product/shorts-skirts/skirts');
     expect(headerFile).toContain('/shop/product/co-ord-sets');
-    expect(headerFile).toContain('/shop/product/trousers');
     expect(headerFile).toContain('/shop/product/jackets');
     expect(headerFile).toContain('/shop/product/bags-pouches');
   });
@@ -46,10 +47,10 @@ describe('PHASE 10.5D.3A.14 — Navigation UI Redesign Verification', () => {
 
     // Coming soon in HomePage
     expect(homePageFile).toContain('Coming Soon');
-    expect(homePageFile).toContain('/shop/product/dresses');
-    expect(homePageFile).toContain('/shop/product/tops-shirts');
-    expect(homePageFile).toContain('/shop/product/shorts-skirts');
-    expect(homePageFile).toContain('/shop/product/co-ord-sets');
+    expect(categoryTileDefaultsFile).toContain('/shop/product/dresses');
+    expect(categoryTileDefaultsFile).toContain('/shop/product/tops-shirts');
+    expect(categoryTileDefaultsFile).toContain('/shop/product/shorts-skirts');
+    expect(categoryTileDefaultsFile).toContain('/shop/product/co-ord-sets');
   });
 
   it('4. Footer features Categories and More columns with canonical routes', () => {
@@ -61,7 +62,6 @@ describe('PHASE 10.5D.3A.14 — Navigation UI Redesign Verification', () => {
     expect(footerFile).toContain('/shop/product/shorts-skirts');
     expect(footerFile).toContain('/shop/product/co-ord-sets');
 
-    expect(footerFile).toContain('/shop/product/trousers');
     expect(footerFile).toContain('/shop/product/jackets');
     expect(footerFile).toContain('/shop/product/bags-pouches');
   });
@@ -94,7 +94,6 @@ describe('PHASE 10.5D.3A.14 — Navigation UI Redesign Verification', () => {
     expect(collectionPageFile).not.toContain('Cotton Linen Blend Pants');
     expect(collectionPageFile).not.toContain('Pure Linen Trousers');
     expect(collectionPageFile).not.toContain('Linen-Cotton Blend Trousers');
-    expect(collectionPageFile).toContain('Trousers');
   });
 
   it('8. Canonical taxonomy route resolution delivers correct page metadata and counts', () => {
@@ -106,9 +105,9 @@ describe('PHASE 10.5D.3A.14 — Navigation UI Redesign Verification', () => {
     expect(accessoriesRoute.isValid).toBe(true);
     expect(accessoriesRoute.isComingSoon).toBe(false);
 
+    // Trousers is no longer a sold category — its route must resolve as invalid.
     const trousersRoute = getTaxonomyRouteInfo({ productTypeId: 'trousers' });
-    expect(trousersRoute.isValid).toBe(true);
-    expect(trousersRoute.isComingSoon).toBe(false);
+    expect(trousersRoute.isValid).toBe(false);
 
     const topsRoute = getTaxonomyRouteInfo({
       productTypeId: 'tops-shirts',

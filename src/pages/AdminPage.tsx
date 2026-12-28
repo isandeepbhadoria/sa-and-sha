@@ -3004,7 +3004,6 @@ export const AdminPage: React.FC = () => {
                       <option value="tops-shirts">Top & Shirts</option>
                       <option value="shorts-skirts">Shorts & Skirts</option>
                       <option value="co-ord-sets">Co-Ord Sets</option>
-                      <option value="trousers">Trousers</option>
                       <option value="jackets">Jackets</option>
                       <option value="bags-pouches">Bags & Pouches</option>
                     </select>

@@ -67,7 +67,7 @@ function createFakeDb() {
 
 describe('Category Master — server helpers (src/server/categoryHelpers.ts)', () => {
   describe('buildSeedNodes() — pure derivation from catalogTaxonomy.ts defaults', () => {
-    it('produces exactly the 2 collections, 7 product types, and 4 sub-types from the original hardcoded taxonomy', () => {
+    it('produces exactly the 2 collections, 6 product types, and 4 sub-types from the original hardcoded taxonomy', () => {
       const nodes = buildSeedNodes();
 
       const collections = nodes.filter(n => n.level === 0);
@@ -76,7 +76,7 @@ describe('Category Master — server helpers (src/server/categoryHelpers.ts)', (
 
       expect(collections.map(n => n.id).sort()).toEqual(['accessories', 'apparel']);
       expect(productTypes.map(n => n.id).sort()).toEqual(
-        ['bags-pouches', 'co-ord-sets', 'dresses', 'jackets', 'shorts-skirts', 'tops-shirts', 'trousers'].sort()
+        ['bags-pouches', 'co-ord-sets', 'dresses', 'jackets', 'shorts-skirts', 'tops-shirts'].sort()
       );
       expect(subTypes.map(n => n.id).sort()).toEqual(['shirts', 'shorts', 'skirts', 'tops'].sort());
     });

@@ -8,7 +8,6 @@ export type ProductType =
   | 'tops-shirts'
   | 'shorts-skirts'
   | 'co-ord-sets'
-  | 'trousers'
   | 'jackets'
   | 'bags-pouches'
   | string;

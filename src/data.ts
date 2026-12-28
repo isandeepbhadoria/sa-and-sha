@@ -20,7 +20,6 @@ const placeholderImages = {
   shorts: ['https://images.unsplash.com/photo-1583496661160-fb5886a13d77?w=800&auto=format&fit=crop&q=80'],
   skirt: ['https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=800&auto=format&fit=crop&q=80'],
   coOrdSet: ['https://images.unsplash.com/photo-1614251056216-f748f76cd228?w=800&auto=format&fit=crop&q=80'],
-  trousers: ['https://images.unsplash.com/photo-1509631179647-0177331693ae?w=800&auto=format&fit=crop&q=80'],
   jacket: ['https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&auto=format&fit=crop&q=80'],
   bag: ['https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800&auto=format&fit=crop&q=80']
 };
@@ -41,7 +40,6 @@ export const COLOR_SWATCHES = [
 // Per-category size runs.
 const DRESS_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 const APPAREL_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
-const TROUSER_WAIST_SIZES = ['30', '32', '34', '36', '38'];
 const ONE_SIZE = ['One Size'];
 
 // Real Sa and Sha catalog, added as actual products go live. Each new
@@ -251,35 +249,6 @@ export let products: Product[] = [
     sku: 'SS-COORD-PLACEHOLDER-01'
   },
   {
-    id: 'ss-placeholder-trousers-001',
-    name: '[Placeholder] Trousers',
-    slug: 'placeholder-trousers',
-    category: 'trousers',
-    subCategory: 'trousers',
-    collection: 'apparel',
-    productType: 'trousers',
-    materialType: 'cotton',
-    tax_class: 'womens_trouser',
-    price: 1899,
-    compareAtPrice: 1899,
-    fabric: 'Cotton',
-    fit: 'Regular',
-    color: 'White',
-    colorHex: '#F5F1E8',
-    sizes: TROUSER_WAIST_SIZES,
-    pattern: 'Solid',
-    images: placeholderImages.trousers,
-    rating: 0,
-    reviewCount: 0,
-    bestseller: false,
-    newArrival: false,
-    dateAdded: '2026-09-09',
-    description: 'Placeholder listing for a Trousers product. Replace this name, price, fabric, and photos with a real Sa and Sha item.',
-    details: ['Placeholder entry — update with real product details', 'Photo is a generic stock placeholder, not the actual product'],
-    careInstructions: ['Placeholder — update with real care instructions'],
-    sku: 'SS-TROUSERS-PLACEHOLDER-01'
-  },
-  {
     id: 'ss-placeholder-jacket-001',
     name: '[Placeholder] Jacket',
     slug: 'placeholder-jacket',
@@ -362,11 +331,6 @@ export const categoryFAQs: Record<string, { q: string; a: string }[]> = {
   'co-ord-sets': [
     { q: 'Can I buy the top and bottom separately?', a: 'Co-ord sets are sold as a matched set. If you need help with sizing or availability, reach out to our support team.' },
     { q: 'Do both pieces come in the same size?', a: 'Yes, each set ships in one selected size across both pieces. If you need different sizes for top and bottom, contact support before ordering.' }
-  ],
-  trousers: [
-    { q: 'What sizing do you use for trousers?', a: 'Our trousers are sized by waist measurement — check the size chart on the product page for the exact fit.' },
-    { q: 'Do the trousers have pockets?', a: 'Pocket details are listed under each product’s key features.' },
-    { q: 'How do I care for tailored trousers?', a: 'Follow the specific wash or dry-clean instructions listed on the product page — this varies by fabric.' }
   ],
   jackets: [
     { q: 'What season are your jackets suited for?', a: 'Our jackets are lightweight layering pieces for transitional weather — ideal for evenings and air-conditioned spaces rather than heavy winter cold.' },

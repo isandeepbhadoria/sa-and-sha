@@ -62,7 +62,6 @@ describe('Phase 10.5D.3A.6 — Normalized Catalog Taxonomy & Admin Architecture'
           'tops-shirts',
           'shorts-skirts',
           'co-ord-sets',
-          'trousers',
           'jackets',
           'bags-pouches'
         ])
@@ -98,16 +97,16 @@ describe('Phase 10.5D.3A.6 — Normalized Catalog Taxonomy & Admin Architecture'
   // 3. COLLECTION × PRODUCT TYPE MATRIX
   // -------------------------------------------------------------------------
   describe('Collection × Product Type Matrix Validation', () => {
-    it('apparel supports dresses, tops-shirts, shorts-skirts, co-ord-sets, trousers, and jackets', () => {
+    it('apparel supports dresses, tops-shirts, shorts-skirts, co-ord-sets, and jackets', () => {
       const allowed = COLLECTION_PRODUCT_TYPE_MATRIX['apparel'];
-      expect(allowed).toEqual(['dresses', 'tops-shirts', 'shorts-skirts', 'co-ord-sets', 'trousers', 'jackets']);
+      expect(allowed).toEqual(['dresses', 'tops-shirts', 'shorts-skirts', 'co-ord-sets', 'jackets']);
 
       expect(isValidCollectionProductType('apparel', 'dresses')).toBe(true);
       expect(isValidCollectionProductType('apparel', 'tops-shirts')).toBe(true);
       expect(isValidCollectionProductType('apparel', 'shorts-skirts')).toBe(true);
       expect(isValidCollectionProductType('apparel', 'co-ord-sets')).toBe(true);
-      expect(isValidCollectionProductType('apparel', 'trousers')).toBe(true);
       expect(isValidCollectionProductType('apparel', 'jackets')).toBe(true);
+      expect(isValidCollectionProductType('apparel', 'trousers')).toBe(false);
       expect(isValidCollectionProductType('apparel', 'bags-pouches')).toBe(false);
     });
 
@@ -121,7 +120,7 @@ describe('Phase 10.5D.3A.6 — Normalized Catalog Taxonomy & Admin Architecture'
 
     it('returns filtered product types for collection in admin dropdown helper', () => {
       const apparelTypes = getAvailableProductTypesForCollection('apparel').map(t => t.id);
-      expect(apparelTypes).toEqual(['dresses', 'tops-shirts', 'shorts-skirts', 'co-ord-sets', 'trousers', 'jackets']);
+      expect(apparelTypes).toEqual(['dresses', 'tops-shirts', 'shorts-skirts', 'co-ord-sets', 'jackets']);
 
       const accessoryTypes = getAvailableProductTypesForCollection('accessories').map(t => t.id);
       expect(accessoryTypes).toEqual(['bags-pouches']);

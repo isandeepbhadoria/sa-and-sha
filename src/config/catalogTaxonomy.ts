@@ -6,7 +6,7 @@
  * rules.
  *
  * Product categories reflect Sa and Sha's actual merchandising plan:
- * Dresses, Top & Shirts, Shorts & Skirts, Co-Ord Sets, Trousers, Jackets,
+ * Dresses, Top & Shirts, Shorts & Skirts, Co-Ord Sets, Jackets,
  * Bags & Pouches. "Top & Shirts" and "Shorts & Skirts" are further split
  * into sub-types (tops/shirts, shorts/skirts) for filtering.
  *
@@ -64,7 +64,7 @@ export let CANONICAL_COLLECTIONS: readonly TaxonomyItem<MerchandisingCollectionI
     id: 'apparel',
     label: 'Apparel',
     shortLabel: 'Apparel',
-    description: 'Dresses, tops, shirts, shorts, skirts, co-ord sets, trousers, and jackets'
+    description: 'Dresses, tops, shirts, shorts, skirts, co-ord sets, and jackets'
   },
   {
     id: 'accessories',
@@ -82,7 +82,6 @@ export let CANONICAL_PRODUCT_TYPES: readonly TaxonomyItem<ProductTypeId>[] = [
   { id: 'tops-shirts', label: 'Top & Shirts' },
   { id: 'shorts-skirts', label: 'Shorts & Skirts' },
   { id: 'co-ord-sets', label: 'Co-Ord Sets' },
-  { id: 'trousers', label: 'Trousers' },
   { id: 'jackets', label: 'Jackets' },
   { id: 'bags-pouches', label: 'Bags & Pouches' }
 ] as const;
@@ -111,7 +110,7 @@ export const CANONICAL_MATERIAL_TYPES: readonly TaxonomyItem<MaterialTypeId>[] =
 // 5. VALID COLLECTION × PRODUCT TYPE MATRIX
 // ---------------------------------------------------------------------------
 export let COLLECTION_PRODUCT_TYPE_MATRIX: Record<MerchandisingCollectionId, readonly ProductTypeId[]> = {
-  'apparel': ['dresses', 'tops-shirts', 'shorts-skirts', 'co-ord-sets', 'trousers', 'jackets'],
+  'apparel': ['dresses', 'tops-shirts', 'shorts-skirts', 'co-ord-sets', 'jackets'],
   'accessories': ['bags-pouches']
 };
 
@@ -351,7 +350,7 @@ export function getTaxonomyRouteInfo(params: {
         isComingSoon: false,
         title: `Shop All Women's Apparel | ${SITE_NAME}`,
         h1: "Shop All Products",
-        metaDescription: `Explore the complete ${SITE_NAME} collection of dresses, tops & shirts, shorts & skirts, co-ord sets, trousers, jackets, and bags & pouches.`,
+        metaDescription: `Explore the complete ${SITE_NAME} collection of dresses, tops & shirts, shorts & skirts, co-ord sets, jackets, and bags & pouches.`,
         canonicalPath: "/shop/all",
         canonicalUrl: `${SITE_BASE_URL}/shop/all`,
         breadcrumbs: [{ name: 'Home', url: '/' }, { name: 'Shop All' }],
@@ -585,7 +584,7 @@ export function getTaxonomyRouteInfo(params: {
     isComingSoon: false,
     title: `Shop All Women's Apparel | ${SITE_NAME}`,
     h1: "Shop All Products",
-    metaDescription: `Explore the complete ${SITE_NAME} collection of dresses, tops & shirts, shorts & skirts, co-ord sets, trousers, jackets, and bags & pouches.`,
+    metaDescription: `Explore the complete ${SITE_NAME} collection of dresses, tops & shirts, shorts & skirts, co-ord sets, jackets, and bags & pouches.`,
     canonicalPath: "/shop/all",
     canonicalUrl: `${SITE_BASE_URL}/shop/all`,
     breadcrumbs: [{ name: 'Home', url: '/' }, { name: 'Shop All' }],

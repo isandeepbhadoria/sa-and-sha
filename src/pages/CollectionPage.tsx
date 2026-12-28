@@ -376,7 +376,6 @@ export const CollectionPage: React.FC = () => {
         { id: 'shorts', label: 'Shorts' },
         { id: 'skirts', label: 'Skirts' },
         { id: 'co-ord-sets', label: 'Co-Ord Sets' },
-        { id: 'trousers', label: 'Trousers' },
         { id: 'jackets', label: 'Jackets' }
       ];
     }
@@ -387,7 +386,6 @@ export const CollectionPage: React.FC = () => {
       { id: 'shorts', label: 'Shorts' },
       { id: 'skirts', label: 'Skirts' },
       { id: 'co-ord-sets', label: 'Co-Ord Sets' },
-      { id: 'trousers', label: 'Trousers' },
       { id: 'jackets', label: 'Jackets' },
       { id: 'bags-pouches', label: 'Bags & Pouches' }
     ];
