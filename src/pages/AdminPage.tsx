@@ -2135,8 +2135,12 @@ export const AdminPage: React.FC = () => {
         // back to the product's own stored values instead of overwriting
         // them with a guess.
         const derivedCategory = formProductType || editingProduct?.category || 'dresses';
+        // Product Types with no real Sub-Types (e.g. Dresses, Jackets) must
+        // not fall back to duplicating derivedCategory here — that produced
+        // a self-referential "/shop/product/dresses/dresses" breadcrumb
+        // link that 404s, since that URL has no distinct sub-type to match.
         const derivedSubCategory = formProductSubType
-          || (formProductType ? derivedCategory : (editingProduct?.subCategory || derivedCategory));
+          || (formProductType ? '' : (editingProduct?.subCategory || derivedCategory));
 
         // A brand-new print joins the end of its style number's existing
         // print order by default (see productGrouping.ts) — the admin can

@@ -239,7 +239,11 @@ export const ProductDetailPage: React.FC = () => {
         <span>/</span>
         <Link to={`/shop/product/${product.category}`} className="hover:text-[#B08D57] transition-colors uppercase">{product.category}</Link>
         <span>/</span>
-        {product.subCategory && (
+        {/* Some older/legacy data has subCategory duplicating category itself
+            (categories with no real sub-type, e.g. Dresses) — that link
+            goes nowhere (there's no distinct sub-type route to resolve it
+            to), so it's only shown when it's an actually distinct value. */}
+        {product.subCategory && product.subCategory !== product.category && (
           <>
             <Link to={`/shop/product/${product.category}/${product.subCategory}`} className="hover:text-[#B08D57] transition-colors uppercase">{product.subCategory.replace(/-/g, ' ')}</Link>
             <span>/</span>
