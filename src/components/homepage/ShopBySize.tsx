@@ -16,19 +16,30 @@ export const ShopBySize: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-5 sm:gap-6">
-        {SIZES.map((size) => (
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-4">
+        {SIZES.map((size, index) => (
           <button
             key={size}
             type="button"
             onClick={() => navigate(`/shop/all?size=${encodeURIComponent(size)}`)}
             id={`size-tile-${size.toLowerCase()}`}
-            className="group flex flex-col items-center gap-2 cursor-pointer"
+            className="group flex flex-col items-center cursor-pointer"
           >
-            <span className="font-serif text-2xl sm:text-3xl font-bold text-[#2A211C] group-hover:text-[#B08D57] transition-colors">
-              {size}
-            </span>
-            <span className="h-0.5 w-8 bg-[#B08D57] rounded-full group-hover:w-10 transition-all" />
+            {/* Hook: pin, connector, and hanging rod */}
+            <span className="h-2 w-2 rounded-full bg-[#2A211C]/70" />
+            <span className="h-3 w-px bg-[#2A211C]/30" />
+            <span className="h-[3px] w-10 rounded-full bg-[#B08D57]" />
+
+            <div
+              className="tag-sway mt-1 w-full rounded-xl border border-[#E5D2BC] bg-white shadow-sm group-hover:shadow-md group-hover:scale-105 transition-[box-shadow,transform] duration-300 py-5 px-2 flex flex-col items-center"
+              style={{ animationDelay: `${index * 0.25}s` }}
+            >
+              <span className="h-0.5 w-6 rounded-full bg-[#E5D2BC]" />
+              <span className="font-serif text-xl sm:text-2xl font-bold text-[#2A211C] mt-2 group-hover:text-[#B08D57] transition-colors">
+                {size}
+              </span>
+              <span className="mt-2 h-0.5 w-6 bg-[#B08D57] rounded-full" />
+            </div>
           </button>
         ))}
       </div>

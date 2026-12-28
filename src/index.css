@@ -21,3 +21,18 @@ input:focus, select:focus {
   border-color: #B08D57 !important;
   box-shadow: 0 0 0 1px rgba(184, 92, 56, 0.15);
 }
+
+/* Gentle continuous sway for hanging-tag style cards (e.g. Shop by Size) —
+   mimics a tag swinging slightly on its hook; pauses on hover so a shopper
+   can read/click it without it drifting under the cursor. */
+@keyframes tag-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+.tag-sway {
+  transform-origin: top center;
+  animation: tag-sway 3.2s ease-in-out infinite;
+}
+.tag-sway:hover {
+  animation-play-state: paused;
+}
