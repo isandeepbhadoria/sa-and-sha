@@ -87,7 +87,7 @@ export interface InstaReelsConfig {
   updatedBy: string;
 }
 
-// Category Master's fixed 7 category slots — the admin only ever changes
+// Category Master's fixed category slots — the admin only ever changes
 // `image` for an existing id (see categoryTileDefaults.ts); there's no
 // add/remove/reorder here since the categories themselves are tied to the
 // real catalog taxonomy, not something this CMS owns.

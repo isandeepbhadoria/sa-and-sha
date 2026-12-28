@@ -19,6 +19,7 @@ import { BestOfInstagram } from '../components/homepage/BestOfInstagram';
 import { InstaReels } from '../components/homepage/InstaReels';
 import { ProductCarouselShelf } from '../components/homepage/ProductCarouselShelf';
 import { CATEGORY_TILE_DEFAULTS } from '../config/categoryTileDefaults';
+import { ShopBySize } from '../components/homepage/ShopBySize';
 
 export const HomePage: React.FC = () => {
   useSEO({
@@ -110,7 +111,10 @@ export const HomePage: React.FC = () => {
       <HeroSlider />
 
 
-      {/* 2. SHOP BY CATEGORY */}
+      {/* 2. SHOP BY SIZE */}
+      <ShopBySize />
+
+      {/* 3. SHOP BY CATEGORY */}
       <section className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="text-center max-w-2xl mx-auto mb-10">
           <span className="text-xs font-sans font-bold tracking-[0.25em] text-[#C98A82] uppercase">Explore</span>
@@ -120,41 +124,36 @@ export const HomePage: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-5 sm:gap-6">
           {categoryTilesWithStatus.map((tile) => (
             <div
               key={tile.name}
               onClick={() => navigate(tile.link)}
-              className="group cursor-pointer rounded-lg overflow-hidden border border-[#E5D2BC]/25 shadow-sm relative h-72 sm:h-80 bg-stone-100 flex flex-col justify-end"
+              className="group cursor-pointer rounded-2xl overflow-hidden border border-[#E5D2BC]/25 bg-white shadow-sm hover:shadow-md transition-shadow duration-300"
               id={`cat-tile-${tile.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
             >
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/5 group-hover:from-black/85 transition-colors duration-500 z-10" />
-              <img
-                src={tile.image}
-                alt={tile.name}
-                className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
-                referrerPolicy="no-referrer"
-              />
+              <div className="relative aspect-[4/5] overflow-hidden bg-stone-100">
+                <img
+                  src={tile.image}
+                  alt={tile.name}
+                  className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+                  referrerPolicy="no-referrer"
+                />
 
-              {tile.isComingSoon && (
-                <div className="absolute top-4 right-4 z-20">
-                  <span className="text-[10px] font-sans font-semibold tracking-wider px-2.5 py-1 rounded bg-[#E5D2BC] text-[#2A211C] uppercase">
-                    Coming Soon
-                  </span>
-                </div>
-              )}
+                {tile.isComingSoon && (
+                  <div className="absolute top-4 right-4 z-10">
+                    <span className="text-[10px] font-sans font-semibold tracking-wider px-2.5 py-1 rounded bg-[#E5D2BC] text-[#2A211C] uppercase">
+                      Coming Soon
+                    </span>
+                  </div>
+                )}
+              </div>
 
-              <div className="relative z-20 p-5 flex flex-col text-[#FBF6EE]">
-                <span className="text-[10px] font-sans tracking-[0.2em] uppercase text-[#E5D2BC] font-semibold">
-                  {tile.subtitle}
-                </span>
-                <h3 className="font-serif text-xl sm:text-2xl font-bold mt-1 tracking-wide">
+              <div className="flex items-center justify-between gap-2 px-4 py-3.5">
+                <h3 className="font-serif text-sm sm:text-base font-bold text-[#2A211C] tracking-wide truncate">
                   {tile.name}
                 </h3>
-                <div className="flex items-center gap-1.5 text-xs font-sans font-bold tracking-widest mt-3 uppercase opacity-90 group-hover:opacity-100 transition-opacity duration-300 text-[#FBF6EE]">
-                  <span>Explore</span>
-                  <ArrowRight className="w-4 h-4 text-[#B08D57] group-hover:translate-x-1 transition-transform" />
-                </div>
+                <ArrowRight className="w-4 h-4 shrink-0 text-[#B08D57] group-hover:translate-x-1 transition-transform" />
               </div>
             </div>
           ))}

@@ -50,14 +50,6 @@ export const CATEGORY_TILE_DEFAULTS: CategoryTileDefault[] = [
     defaultImage: 'https://images.unsplash.com/photo-1614251056216-f748f76cd228?w=600&q=80',
   },
   {
-    id: 'trousers',
-    name: 'Trousers',
-    subtitle: 'Tailored & Relaxed',
-    link: '/shop/product/trousers',
-    productTypeId: 'trousers',
-    defaultImage: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?w=600&q=80',
-  },
-  {
     id: 'jackets',
     name: 'Jackets',
     subtitle: 'Layers for Every Season',

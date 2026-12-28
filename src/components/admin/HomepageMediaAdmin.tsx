@@ -42,6 +42,7 @@ import {
 } from "../../types/homepageMedia";
 import { CATEGORY_TILE_DEFAULTS } from "../../config/categoryTileDefaults";
 import { auth } from "../../lib/firebase";
+import { HeroImageCropModal } from "./HeroImageCropModal";
 
 interface HomepageMediaAdminProps {
   getAdminAuthToken?: (forceRefresh?: boolean) => Promise<string | null>;
@@ -81,6 +82,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
+  const [heroCropState, setHeroCropState] = useState<{ slideIndex: number; imageSrc: string } | null>(null);
 
   const getToken = async (): Promise<string | null> => {
     if (getAdminAuthToken) {
@@ -276,6 +278,94 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
       setUploadErrors((prev) => ({ ...prev, [slideOrItemId]: errMessage }));
       notify("error", errMessage);
     }
+  };
+
+  // ---------------------------------------------------------------------------
+  // HERO BANNER: PICK → VALIDATE MINIMUM RESOLUTION → CROP → UPLOAD
+  // ---------------------------------------------------------------------------
+
+  // Hero images can't be upscaled to the canonical size, so a too-small
+  // image is rejected right away; anything at least as large as the
+  // canonical size opens the crop modal instead of being hard-rejected
+  // for not matching exactly (the modal's own export always produces an
+  // exact 2400×1000 WebP regardless of what was cropped from).
+  const handleHeroFileSelect = (file: File, index: number) => {
+    const slideId = heroConfig.slides[index].id;
+    setUploadErrors((prev) => ({ ...prev, [slideId]: "" }));
+
+    const maxBytes = 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      const err = `File exceeds 5MB limit. Your file is ${(file.size / (1024 * 1024)).toFixed(1)}MB.`;
+      setUploadErrors((prev) => ({ ...prev, [slideId]: err }));
+      notify("error", err);
+      return;
+    }
+
+    const allowedMimes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedMimes.includes(file.type)) {
+      const err = "Invalid image format. Only JPG, PNG, and WEBP are supported.";
+      setUploadErrors((prev) => ({ ...prev, [slideId]: err }));
+      notify("error", err);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+
+      if (width < HERO_CANONICAL_WIDTH || height < HERO_CANONICAL_HEIGHT) {
+        URL.revokeObjectURL(objectUrl);
+        const err = `Image resolution doesn't meet the requirement — it must be at least ${HERO_CANONICAL_WIDTH} × ${HERO_CANONICAL_HEIGHT}px. Your image is ${width} × ${height}px. Please upload a higher-resolution image.`;
+        setUploadErrors((prev) => ({ ...prev, [slideId]: err }));
+        notify("error", err);
+        return;
+      }
+
+      setHeroCropState({ slideIndex: index, imageSrc: objectUrl });
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      const err = "Failed to load image for validation. File might be corrupted.";
+      setUploadErrors((prev) => ({ ...prev, [slideId]: err }));
+      notify("error", err);
+    };
+
+    img.src = objectUrl;
+  };
+
+  const handleHeroCropCancel = () => {
+    if (heroCropState) URL.revokeObjectURL(heroCropState.imageSrc);
+    setHeroCropState(null);
+  };
+
+  const handleHeroCropConfirm = (croppedFile: File) => {
+    if (!heroCropState) return;
+    const { slideIndex, imageSrc } = heroCropState;
+    const slide = heroConfig.slides[slideIndex];
+    URL.revokeObjectURL(imageSrc);
+    setHeroCropState(null);
+
+    handleFileUpload(croppedFile, "hero", slide.id, (newUrl, w, h, size, sPath) => {
+      setHeroConfig((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s, i) =>
+          i === slideIndex
+            ? {
+                ...s,
+                image: newUrl,
+                storagePath: sPath || s.storagePath,
+                width: w || HERO_CANONICAL_WIDTH,
+                height: h || HERO_CANONICAL_HEIGHT,
+                fileSize: size
+              }
+            : s
+        )
+      }));
+    });
   };
 
   // ---------------------------------------------------------------------------
@@ -833,36 +923,16 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
                       <div>
                         <label className="w-full py-2 px-3 border border-dashed border-stone-300 hover:border-[#B08D57] rounded text-xs font-bold text-stone-700 hover:text-[#B08D57] bg-stone-50 hover:bg-[#FAF7F2] transition-colors flex items-center justify-center gap-2 cursor-pointer">
                           <Upload className="w-3.5 h-3.5" />
-                          <span>Upload 2400 × 1000 Image</span>
+                          <span>Upload Banner Image (crop to 2400 × 1000)</span>
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             className="hidden"
                             onChange={(e) => {
                               if (e.target.files && e.target.files[0]) {
-                                handleFileUpload(
-                                  e.target.files[0],
-                                  "hero",
-                                  slide.id,
-                                  (newUrl, w, h, size, sPath) => {
-                                    setHeroConfig((prev) => ({
-                                      ...prev,
-                                      slides: prev.slides.map((s, i) =>
-                                        i === index
-                                          ? {
-                                              ...s,
-                                              image: newUrl,
-                                              storagePath: sPath || s.storagePath,
-                                              width: w || 2400,
-                                              height: h || 1000,
-                                              fileSize: size
-                                            }
-                                          : s
-                                      )
-                                    }));
-                                  }
-                                );
+                                handleHeroFileSelect(e.target.files[0], index);
                               }
+                              e.target.value = "";
                             }}
                           />
                         </label>
@@ -915,76 +985,11 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
                         />
                       </div>
 
-                      {/* Heading */}
-                      <div>
+                      {/* Redirect URL — the banner has no text/button anymore, so
+                          the entire image is clickable and goes here when set. */}
+                      <div className="sm:col-span-2">
                         <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                          Editorial Heading
-                        </label>
-                        <input
-                          type="text"
-                          value={slide.heading || ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setHeroConfig((prev) => ({
-                              ...prev,
-                              slides: prev.slides.map((s, i) =>
-                                i === index ? { ...s, heading: val } : s
-                              )
-                            }));
-                          }}
-                          placeholder="e.g. Effortless Elegance, Everyday"
-                          className="w-full px-3 py-2 border border-stone-300 rounded text-xs focus:ring-1 focus:ring-[#B08D57] focus:border-[#B08D57]"
-                        />
-                      </div>
-
-                      {/* Subheading */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                          Subheading
-                        </label>
-                        <input
-                          type="text"
-                          value={slide.subheading || ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setHeroConfig((prev) => ({
-                              ...prev,
-                              slides: prev.slides.map((s, i) =>
-                                i === index ? { ...s, subheading: val } : s
-                              )
-                            }));
-                          }}
-                          placeholder="e.g. New Collection"
-                          className="w-full px-3 py-2 border border-stone-300 rounded text-xs focus:ring-1 focus:ring-[#B08D57] focus:border-[#B08D57]"
-                        />
-                      </div>
-
-                      {/* CTA Label */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                          CTA Label
-                        </label>
-                        <input
-                          type="text"
-                          value={slide.ctaLabel || ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setHeroConfig((prev) => ({
-                              ...prev,
-                              slides: prev.slides.map((s, i) =>
-                                i === index ? { ...s, ctaLabel: val } : s
-                              )
-                            }));
-                          }}
-                          placeholder="e.g. Shop Shirts"
-                          className="w-full px-3 py-2 border border-stone-300 rounded text-xs focus:ring-1 focus:ring-[#B08D57] focus:border-[#B08D57]"
-                        />
-                      </div>
-
-                      {/* Redirect URL */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                          Redirect URL
+                          Redirect URL (whole banner is clickable)
                         </label>
                         <input
                           type="text"
@@ -998,7 +1003,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
                               )
                             }));
                           }}
-                          placeholder="e.g. /shop/shirts"
+                          placeholder="e.g. /shop/shirts (leave blank for a non-clickable banner)"
                           className="w-full px-3 py-2 border border-stone-300 rounded text-xs focus:ring-1 focus:ring-[#B08D57] focus:border-[#B08D57]"
                         />
                       </div>
@@ -1792,6 +1797,14 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
             </button>
           </div>
         </div>
+      )}
+
+      {heroCropState && (
+        <HeroImageCropModal
+          imageSrc={heroCropState.imageSrc}
+          onCancel={handleHeroCropCancel}
+          onConfirm={handleHeroCropConfirm}
+        />
       )}
     </div>
   );

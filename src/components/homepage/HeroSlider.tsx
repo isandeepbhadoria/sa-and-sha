@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronLeft, ChevronRight, Play, Pause, ArrowRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Pause } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { HeroSlide, HeroSliderConfig, DEFAULT_FALLBACK_HERO_SLIDES, DEFAULT_HERO_SLIDER_SETTINGS } from "../../types/homepageMedia";
 
@@ -151,10 +151,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialConfig }) => {
           animate={{ opacity: 1 }}
           exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.8 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.5 }}
-          className="absolute inset-0 w-full h-full"
+          onClick={() => {
+            if (currentItem.redirectUrl) handleCtaClick(currentItem.redirectUrl);
+          }}
+          className={`absolute inset-0 w-full h-full ${currentItem.redirectUrl ? "cursor-pointer" : ""}`}
         >
-          {/* Subtle dark tint to ensure WCAG AA contrast for text overlays */}
-          <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
           <img
             src={currentItem.image}
             alt={currentItem.altText || "Sa and Sha Editorial Banner"}
@@ -166,34 +167,6 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialConfig }) => {
           />
         </motion.div>
       </AnimatePresence>
-
-      {/* Editorial Slide Content Overlay */}
-      <div className="relative z-20 max-w-5xl mx-auto px-6 text-center text-white py-8 sm:py-10 md:py-12">
-        {currentItem.subheading && (
-          <span className="text-xs sm:text-sm font-sans font-bold tracking-[0.25em] text-[#E5D2BC] uppercase block mb-3 drop-shadow-sm">
-            {currentItem.subheading}
-          </span>
-        )}
-
-        {currentItem.heading && (
-          <h1 className="font-serif text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight mb-4 drop-shadow-md max-w-3xl mx-auto leading-tight">
-            {currentItem.heading}
-          </h1>
-        )}
-
-        {currentItem.ctaLabel && (
-          <div className="mt-6 flex justify-center">
-            <button
-              onClick={() => handleCtaClick(currentItem.redirectUrl)}
-              className="px-8 py-3.5 bg-[#B08D57] hover:bg-[#A04E2E] text-white font-sans text-xs sm:text-sm font-bold tracking-widest uppercase transition-all duration-300 shadow-lg hover:shadow-xl flex items-center gap-2 group cursor-pointer rounded-sm"
-              id={`hero-cta-btn-${currentSlide}`}
-            >
-              <span>{currentItem.ctaLabel}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </button>
-          </div>
-        )}
-      </div>
 
       {/* Multi-Slide Carousel Controls (Rendered ONLY when 2 or more active slides exist) */}
       {isMultiSlide && (
