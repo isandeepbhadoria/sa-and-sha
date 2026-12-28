@@ -167,7 +167,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
             className="hover:opacity-90 transition-opacity md:mr-6 shrink-0"
             id="logo-link"
           >
-            <SaAndShaLogo variant="horizontal" size="md" />
+            <SaAndShaLogo variant="horizontal" className="h-14 md:h-16 w-auto" />
           </Link>
 
           {/* Center: Desktop Navigation Bar */}
