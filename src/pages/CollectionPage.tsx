@@ -11,6 +11,15 @@ import { getTaxonomyRouteInfo } from '../config/catalogTaxonomy';
 import { useCategoryMaster } from '../config/categoryStore';
 import { groupProductsByStyle } from '../utils/productGrouping';
 
+// Short punchline shown under the page title on curated category pages
+// (Bestsellers / Fresh Arrivals / End of Season Sale), summarizing why a
+// customer should care about what's in this particular list.
+const CURATED_PUNCHLINES: Partial<Record<string, string>> = {
+  bestsellers: "Loved again and again — our most-reordered styles.",
+  'new-arrivals': "Fresh off the rack — our newest styles, first to sell out.",
+  'end-of-season-sale': "Heavy discounts, limited sizes — once it's gone, it's gone."
+};
+
 export const CollectionPage: React.FC = () => {
   const { categorySlug, collectionId, productTypeId, subTypeSlug } = useParams<{
     categorySlug?: string;
@@ -489,6 +498,11 @@ export const CollectionPage: React.FC = () => {
           </h1>
           {searchParams.get('search') && (
             <p className="text-xs font-sans text-[#2A211C]/60 mt-1 uppercase font-medium tracking-widest">Search matches</p>
+          )}
+          {!searchParams.get('search') && routeInfo.curatedType && CURATED_PUNCHLINES[routeInfo.curatedType] && (
+            <p className={`text-xs md:text-sm font-sans mt-1.5 ${routeInfo.curatedType === 'end-of-season-sale' ? 'text-[#9C3B3B] font-semibold' : 'text-[#2A211C]/65'}`}>
+              {CURATED_PUNCHLINES[routeInfo.curatedType]}
+            </p>
           )}
         </div>
         <span className="text-xs font-sans font-bold text-[#2A211C]/60 uppercase tracking-widest">
