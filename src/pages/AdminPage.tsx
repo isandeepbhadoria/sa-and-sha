@@ -1602,6 +1602,34 @@ export const AdminPage: React.FC = () => {
     navigate('/admin', { state: { tab: 'products' } });
   };
 
+  // Does the actual GET /api/admin/erp/patterns call and updates
+  // patternBrowserList/patternBrowserError — callers are responsible for
+  // setPatternBrowserLoading(true)/setPatternBrowserError('') beforehand,
+  // and this always clears the loading flag when done. Shared by the
+  // auto-load-on-open effect below and the manual "Sync Styles from ERP"
+  // button, so a style added in the ERP after the browser was first
+  // opened doesn't need a full page reload to show up here.
+  const fetchPatternBrowserList = async (idToken: string): Promise<ErpPattern[] | null> => {
+    try {
+      const res = await fetch('/api/admin/erp/patterns', {
+        headers: { Authorization: `Bearer ${idToken}` }
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setPatternBrowserError(data.error || 'Could not load patterns from the ERP.');
+        return null;
+      }
+      const patterns: ErpPattern[] = data.patterns || [];
+      setPatternBrowserList(patterns);
+      return patterns;
+    } catch (err: any) {
+      setPatternBrowserError('Could not reach the ERP.');
+      return null;
+    } finally {
+      setPatternBrowserLoading(false);
+    }
+  };
+
   // Fetches every pattern/variant the ERP knows for this brand, once per
   // time the Pattern Browser is opened (see patternBrowserList above) —
   // browsing/filtering then happens client-side instead of a per-keystroke
@@ -1632,24 +1660,31 @@ export const AdminPage: React.FC = () => {
           if (!cancelled) { setPatternBrowserLoading(false); setPatternBrowserError('Could not confirm your admin session — please refresh and try again.'); }
           return;
         }
-        const res = await fetch('/api/admin/erp/patterns', {
-          headers: { Authorization: `Bearer ${idToken}` }
-        });
-        const data = await res.json();
-        if (cancelled) return;
-        if (!data.success) {
-          setPatternBrowserError(data.error || 'Could not load patterns from the ERP.');
-        } else {
-          setPatternBrowserList(data.patterns || []);
-        }
+        if (!cancelled) await fetchPatternBrowserList(idToken);
       } catch (err: any) {
-        if (!cancelled) setPatternBrowserError('Could not reach the ERP.');
-      } finally {
-        if (!cancelled) setPatternBrowserLoading(false);
+        if (!cancelled) { setPatternBrowserError('Could not reach the ERP.'); setPatternBrowserLoading(false); }
       }
     })();
     return () => { cancelled = true; };
   }, [editingProduct, isPatternLocked, patternBrowserList]);
+
+  // Manual re-fetch for the "Sync Styles from ERP" button — a style added
+  // in the ERP after the Pattern Browser's first load otherwise only shows
+  // up after a full page reload, since the effect above only fetches once.
+  const handleSyncPatternsFromErp = async () => {
+    setPatternBrowserLoading(true);
+    setPatternBrowserError('');
+    const idToken = await getAdminAuthToken();
+    if (!idToken) {
+      setPatternBrowserError('Could not confirm your admin session — please refresh and try again.');
+      setPatternBrowserLoading(false);
+      return;
+    }
+    const patterns = await fetchPatternBrowserList(idToken);
+    if (patterns) {
+      showToast(`Synced ${patterns.length} style${patterns.length === 1 ? '' : 's'} from the ERP.`);
+    }
+  };
 
   // Fills the form from a picked pattern+variant and locks the fields the
   // ERP now owns — see isPatternLocked's comment above. Called either from
@@ -2646,8 +2681,13 @@ export const AdminPage: React.FC = () => {
                           </button>
                           <div>
                             <h4 className="font-serif text-base font-bold text-[#2A211C]">
-                              {selectedBrowsePattern.styleNumber} — {selectedBrowsePattern.productName}
+                              {selectedBrowsePattern.styleNumber} — {selectedBrowsePattern.displayName || selectedBrowsePattern.productName}
                             </h4>
+                            {selectedBrowsePattern.productName && selectedBrowsePattern.productName !== selectedBrowsePattern.displayName && (
+                              <p className="text-[10px] text-stone-400 mt-0.5">
+                                ERP Pattern Name: <span className="font-mono text-stone-500">{selectedBrowsePattern.productName}</span>
+                              </p>
+                            )}
                             <p className="text-[10px] text-stone-400 mt-0.5">
                               Every Fabric Color / Print variant the ERP knows for this pattern. Make a not-live one
                               live, or unlist/relist/edit one that already is — new variants only ever come from the
@@ -2779,15 +2819,27 @@ export const AdminPage: React.FC = () => {
                         </div>
                       ) : (
                         <div className="space-y-4">
-                          <div className="relative md:w-1/2">
-                            <Search className="absolute left-3 top-2.5 w-4 h-4 text-stone-400" />
-                            <input
-                              type="text"
-                              value={patternBrowserFilter}
-                              onChange={(e) => setPatternBrowserFilter(e.target.value)}
-                              placeholder="Filter by Pattern/Style Number or name…"
-                              className="w-full pl-9 pr-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white font-medium text-stone-800"
-                            />
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                            <div className="relative md:w-1/2">
+                              <Search className="absolute left-3 top-2.5 w-4 h-4 text-stone-400" />
+                              <input
+                                type="text"
+                                value={patternBrowserFilter}
+                                onChange={(e) => setPatternBrowserFilter(e.target.value)}
+                                placeholder="Filter by Pattern/Style Number or name…"
+                                className="w-full pl-9 pr-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white font-medium text-stone-800"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleSyncPatternsFromErp}
+                              disabled={patternBrowserLoading}
+                              title="Pull any newly created styles/patterns from the ERP"
+                              className="bg-white border border-[#B08D57]/40 hover:bg-[#B08D57]/5 text-[#B08D57] py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0 w-fit"
+                            >
+                              <RefreshCw className={`w-4 h-4 ${patternBrowserLoading ? 'animate-spin' : ''}`} />
+                              <span>{patternBrowserLoading ? 'Syncing…' : 'Sync Styles from ERP'}</span>
+                            </button>
                           </div>
                           {patternBrowserList.length === 0 ? (
                             <p className="text-xs text-stone-400">
