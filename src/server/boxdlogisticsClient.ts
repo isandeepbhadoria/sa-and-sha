@@ -7,12 +7,17 @@
  * Built from Boxd's own public Postman collection
  * (https://documenter.getpostman.com/view/9442611/2sBXcBn2qf) — endpoint
  * paths and request/response shapes below come straight from that
- * collection's examples, not guessed. One exception: the collection's own
- * sample requests show `Authorization: Token <value>`, but this account's
- * live dashboard (Settings → API Access) explicitly says "Use this token
- * as a Bearer in the Authorization header" — the dashboard is more
- * current, so every call here uses `Authorization: Bearer <token>`. If
- * the very first real call 401s, this is the first thing to check.
+ * collection's examples, not guessed. Auth header: the collection's own
+ * sample requests show `Authorization: Token <value>`, and this is what
+ * live testing confirmed works — a real call sent with `Bearer <token>`
+ * came back with Boxd's `{"detail":"Authentication credentials were not
+ * provided."}`, the exact symptom of a Django REST Framework
+ * TokenAuthentication backend rejecting an Authorization header whose
+ * keyword isn't the one it's configured for (it doesn't even attempt to
+ * parse it, so it looks like no credentials were sent at all) — this
+ * contradicted the dashboard's own UI copy ("Use this token as a Bearer
+ * in the Authorization header"), which is apparently just generic/stale
+ * text, not accurate for this account's actual auth backend.
  *
  * Boxd is a multi-courier aggregator: ShipOrder takes a courier_id (from
  * RateCalculator or the B2B CourierPartners list) rather than booking a
@@ -66,7 +71,7 @@ async function boxdRequest<T = any>(
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer ${apiToken()}`,
+      Authorization: `Token ${apiToken()}`,
       ...(body ? { 'Content-Type': 'application/json' } : {})
     },
     ...(body ? { body: JSON.stringify(body) } : {})
