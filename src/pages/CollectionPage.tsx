@@ -228,6 +228,14 @@ export const CollectionPage: React.FC = () => {
       p => p.status !== 'archived' && !p.isDecommissioned && p.status !== 'draft'
     );
 
+    // TEMP DEBUG — remove once the Rangrez Jacket visibility issue is resolved.
+    if (routeInfo.filterProductType === 'jackets') {
+      console.log('[TEMP DEBUG] CollectionPage source length:', (contextProducts && contextProducts.length > 0 ? contextProducts : products).length,
+        '| after base status filter:', result.length,
+        '| Rangrez present after base filter:', result.filter(p => (p.name || '').toLowerCase().includes('rangrez')).map(p => ({ id: p.id, status: p.status, productType: (p as any).productType, collection: p.collection }))
+      );
+    }
+
     // Search query support
     const searchVal = searchParams.get('search');
     if (searchVal) {
@@ -245,6 +253,14 @@ export const CollectionPage: React.FC = () => {
     }
     if (routeInfo.filterProductType) {
       result = result.filter(p => p.productType === routeInfo.filterProductType);
+    }
+
+    // TEMP DEBUG — remove once the Rangrez Jacket visibility issue is resolved.
+    if (routeInfo.filterProductType === 'jackets') {
+      console.log('[TEMP DEBUG] after productType filter:', result.length,
+        '| Rangrez present:', result.some(p => (p.name || '').toLowerCase().includes('rangrez')),
+        '| routeInfo.filterProductType:', JSON.stringify(routeInfo.filterProductType)
+      );
     }
     if (routeInfo.filterProductSubType) {
       result = result.filter(p => p.productSubType === routeInfo.filterProductSubType);
