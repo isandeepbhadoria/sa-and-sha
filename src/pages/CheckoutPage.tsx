@@ -1639,7 +1639,7 @@ export const CheckoutPage: React.FC = () => {
                     {isSavedAddressLoaded && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-medium">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        Profile Loaded
+                        Previously Used Address Loaded
                       </span>
                     )}
                   </div>
