@@ -223,10 +223,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                           <Link
                             to="/shop/product/dresses"
                             onClick={() => setIsDesktopShopOpen(false)}
-                            className="flex items-center justify-between text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
+                            className="block text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
                           >
-                            <span>Dresses</span>
-                            <span className="text-[9px] bg-[#E5D2BC]/30 text-[#2A211C]/75 px-1.5 py-0.5 rounded font-sans tracking-wide">Coming Soon</span>
+                            Dresses
                           </Link>
                         </li>
 
@@ -235,10 +234,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                           <Link
                             to="/shop/product/tops-shirts"
                             onClick={() => setIsDesktopShopOpen(false)}
-                            className="flex items-center justify-between font-bold text-[#2A211C] hover:text-[#B08D57] transition-colors"
+                            className="block font-bold text-[#2A211C] hover:text-[#B08D57] transition-colors"
                           >
-                            <span>Top & Shirts</span>
-                            <span className="text-[9px] bg-[#E5D2BC]/30 text-[#2A211C]/75 px-1.5 py-0.5 rounded font-sans font-normal tracking-wide">Coming Soon</span>
+                            Top & Shirts
                           </Link>
                           <div className="pl-3 mt-1 space-y-1 border-l border-[#E5D2BC]/40 ml-1">
                             <Link
@@ -263,10 +261,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                           <Link
                             to="/shop/product/shorts-skirts"
                             onClick={() => setIsDesktopShopOpen(false)}
-                            className="flex items-center justify-between font-bold text-[#2A211C] hover:text-[#B08D57] transition-colors"
+                            className="block font-bold text-[#2A211C] hover:text-[#B08D57] transition-colors"
                           >
-                            <span>Shorts & Skirts</span>
-                            <span className="text-[9px] bg-[#E5D2BC]/30 text-[#2A211C]/75 px-1.5 py-0.5 rounded font-sans font-normal tracking-wide">Coming Soon</span>
+                            Shorts & Skirts
                           </Link>
                           <div className="pl-3 mt-1 space-y-1 border-l border-[#E5D2BC]/40 ml-1">
                             <Link
@@ -290,10 +287,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                           <Link
                             to="/shop/product/co-ord-sets"
                             onClick={() => setIsDesktopShopOpen(false)}
-                            className="flex items-center justify-between text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
+                            className="block text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
                           >
-                            <span>Co-Ord Sets</span>
-                            <span className="text-[9px] bg-[#E5D2BC]/30 text-[#2A211C]/75 px-1.5 py-0.5 rounded font-sans tracking-wide">Coming Soon</span>
+                            Co-Ord Sets
                           </Link>
                         </li>
 
@@ -301,10 +297,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                           <Link
                             to="/shop/product/jackets"
                             onClick={() => setIsDesktopShopOpen(false)}
-                            className="flex items-center justify-between text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
+                            className="block text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
                           >
-                            <span>Jackets</span>
-                            <span className="text-[9px] bg-[#E5D2BC]/30 text-[#2A211C]/75 px-1.5 py-0.5 rounded font-sans tracking-wide">Coming Soon</span>
+                            Jackets
                           </Link>
                         </li>
 
@@ -312,10 +307,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                           <Link
                             to="/shop/product/bags-pouches"
                             onClick={() => setIsDesktopShopOpen(false)}
-                            className="flex items-center justify-between text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
+                            className="block text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors"
                           >
-                            <span>Bags & Pouches</span>
-                            <span className="text-[9px] bg-[#E5D2BC]/30 text-[#2A211C]/75 px-1.5 py-0.5 rounded font-sans tracking-wide">Coming Soon</span>
+                            Bags & Pouches
                           </Link>
                         </li>
                       </ul>

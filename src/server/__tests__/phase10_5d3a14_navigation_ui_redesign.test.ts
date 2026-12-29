@@ -41,12 +41,15 @@ describe('PHASE 10.5D.3A.14 — Navigation UI Redesign Verification', () => {
     expect(headerFile).toContain('mobile-nav-products-toggle');
   });
 
-  it('3. Category tiles include Coming Soon indicators until real inventory is loaded', () => {
-    // Coming soon badge in header
-    expect(headerFile).toContain('Coming Soon');
+  it('3. Header no longer shows Coming Soon now that real inventory is live; homepage tiles keep an admin-configurable indicator', () => {
+    // The header's Shop dropdown badge was a placeholder for before any real
+    // products existed — every category now has live products, so it's gone.
+    expect(headerFile).not.toContain('Coming Soon');
 
-    // Coming soon in HomePage
-    expect(homePageFile).toContain('Coming Soon');
+    // The homepage's Category Tiles "Coming Soon" badge is driven by each
+    // tile's own isComingSoon flag (set per-tile in the admin's Category
+    // Tiles CMS), not a hardcoded placeholder — it's fine for this to stay.
+    expect(homePageFile).toContain('isComingSoon');
     expect(categoryTileDefaultsFile).toContain('/shop/product/dresses');
     expect(categoryTileDefaultsFile).toContain('/shop/product/tops-shirts');
     expect(categoryTileDefaultsFile).toContain('/shop/product/shorts-skirts');
