@@ -22,7 +22,9 @@ import {
   CANONICAL_PRODUCT_TYPES,
   CANONICAL_PRODUCT_SUB_TYPES,
   COLLECTION_PRODUCT_TYPE_MATRIX,
-  PRODUCT_TYPE_SUBTYPES_MATRIX
+  PRODUCT_TYPE_SUBTYPES_MATRIX,
+  isValidProductType,
+  isValidProductSubTypeForType
 } from '../config/catalogTaxonomy';
 
 export interface CategoryNode {
@@ -232,4 +234,68 @@ export async function updateCategory(
   await ref.set(patch, { merge: true });
   const updatedSnap = await ref.get();
   return { ok: true, node: { id, ...updatedSnap.data() } as CategoryNode };
+}
+
+export interface ProductTypeBackfillResult {
+  checked: number;
+  updated: number;
+  updatedProducts: Array<{ productId: string; name: string; setProductType: string }>;
+}
+
+const BACKFILL_BATCH_LIMIT = 450; // stay under Firestore's 500-write batch cap
+
+/**
+ * One-time-safe backfill for products created before the Catalog
+ * Classification (Product Type) dropdown existed. Those products only ever
+ * had the older `category` field set, which still drives their own product
+ * page and breadcrumb, but the storefront's category listing pages
+ * (CollectionPage) filter by `productType` specifically — so a product
+ * missing that field is fully reachable by direct link or search, yet never
+ * appears on its own category page.
+ *
+ * Only ever fills in a MISSING productType (and, where unambiguous, a
+ * missing collection/productSubType) from the legacy category/subCategory
+ * fields already on the document — never overwrites a productType that's
+ * already set, however it got there. Safe to re-run any time; a fully
+ * backfilled catalog is a no-op.
+ */
+export async function backfillLegacyProductType(adminDb: FirebaseFirestore.Firestore = getAdminDb()): Promise<ProductTypeBackfillResult> {
+  const snap = await adminDb.collection('products').get();
+  const updatedProducts: Array<{ productId: string; name: string; setProductType: string }> = [];
+  let pendingBatch = adminDb.batch();
+  let pendingCount = 0;
+
+  const collectionForProductType = (productType: string): string | undefined => {
+    for (const [collectionId, types] of Object.entries(COLLECTION_PRODUCT_TYPE_MATRIX)) {
+      if ((types as readonly string[]).includes(productType)) return collectionId;
+    }
+    return undefined;
+  };
+
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    if (data.productType) continue; // already set — never touch
+    if (!isValidProductType(data.category)) continue; // nothing sane to backfill from
+
+    const patch: Record<string, unknown> = { productType: data.category };
+    if (!data.collection) {
+      const inferredCollection = collectionForProductType(data.category);
+      if (inferredCollection) patch.collection = inferredCollection;
+    }
+    if (!data.productSubType && isValidProductSubTypeForType(data.category, data.subCategory)) {
+      patch.productSubType = data.subCategory;
+    }
+
+    pendingBatch.update(doc.ref, patch);
+    updatedProducts.push({ productId: doc.id, name: data.name || doc.id, setProductType: data.category });
+    pendingCount++;
+    if (pendingCount >= BACKFILL_BATCH_LIMIT) {
+      await pendingBatch.commit();
+      pendingBatch = adminDb.batch();
+      pendingCount = 0;
+    }
+  }
+
+  if (pendingCount > 0) await pendingBatch.commit();
+  return { checked: snap.size, updated: updatedProducts.length, updatedProducts };
 }

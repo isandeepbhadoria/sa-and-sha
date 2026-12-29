@@ -9688,6 +9688,27 @@ async function startServer() {
     }
   });
 
+  // POST /api/admin/catalog/backfill-product-type - One-time-safe repair for
+  // products created before the Product Type dropdown existed: fills in a
+  // MISSING productType (never overwrites one already set) from the legacy
+  // category field, so they start appearing on their own category page. See
+  // backfillLegacyProductType's own comment for why this is needed.
+  app.post("/api/admin/catalog/backfill-product-type", async (req, res) => {
+    const adminAuth = await verifyAdminRequest(req);
+    if (!adminAuth.authorized) {
+      return res.status(401).json({ success: false, error: adminAuth.error || "Unauthorized admin access." });
+    }
+    try {
+      const adminDb = getAdminDb();
+      const { backfillLegacyProductType } = await import("./src/server/categoryHelpers");
+      const result = await backfillLegacyProductType(adminDb);
+      return res.json({ success: true, ...result });
+    } catch (err: any) {
+      console.error("[PRODUCT TYPE BACKFILL ENDPOINT ERROR]", err?.message || err);
+      return res.status(500).json({ success: false, error: err?.message || "Failed to backfill product types." });
+    }
+  });
+
   app.post("/api/admin/products/:id/sync-erp", async (req, res) => {
     const adminAuth = await verifyAdminRequest(req);
     if (!adminAuth.authorized) {

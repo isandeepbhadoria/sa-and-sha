@@ -419,6 +419,7 @@ export const AdminPage: React.FC = () => {
   const [productSearch, setProductSearch] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('All');
   const [syncingPrices, setSyncingPrices] = useState(false);
+  const [backfillingProductTypes, setBackfillingProductTypes] = useState(false);
   const hasAutoSyncedPrices = useRef(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
@@ -1413,6 +1414,38 @@ export const AdminPage: React.FC = () => {
       handleSyncPricesFromErp(true);
     }
   }, [activeTab]);
+
+  // One-time-safe repair for products created before the Product Type
+  // dropdown existed — see backfillLegacyProductType's own comment
+  // (categoryHelpers.ts) for why a product can be fully live and even
+  // reachable by direct link/search, yet never show up on its own category
+  // page. Only ever fills in a missing productType; never overwrites one
+  // that's already set, so this is safe to run as many times as needed.
+  const handleBackfillProductTypes = async () => {
+    setBackfillingProductTypes(true);
+    try {
+      const token = await getAdminAuthToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/admin/catalog/backfill-product-type', { method: 'POST', headers });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.updated > 0) {
+          showToast(`Fixed ${data.updated} product${data.updated === 1 ? '' : 's'} missing from their category page.`);
+        } else {
+          showToast('Nothing to fix — every product already has a Product Type set.');
+        }
+      } else {
+        showToast(data.error || 'Failed to backfill product types.', 'error');
+      }
+    } catch (err: any) {
+      console.error('Error backfilling product types:', err);
+      showToast('Network error backfilling product types.', 'error');
+    } finally {
+      setBackfillingProductTypes(false);
+    }
+  };
 
   const handleRetryEmail = async (orderId: string, eventType: string) => {
     setRetryingEmailStatus(eventType);
@@ -3025,6 +3058,16 @@ export const AdminPage: React.FC = () => {
                   >
                     <RefreshCw className={`w-4 h-4 ${syncingPrices ? 'animate-spin' : ''}`} />
                     <span>{syncingPrices ? 'Syncing…' : 'Sync Prices from ERP'}</span>
+                  </button>
+
+                  <button
+                    onClick={handleBackfillProductTypes}
+                    disabled={backfillingProductTypes}
+                    title="Fix older products that are missing the Product Type field, so they appear on their own category page"
+                    className="bg-white border border-[#B08D57]/40 hover:bg-[#B08D57]/5 text-[#B08D57] py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${backfillingProductTypes ? 'animate-spin' : ''}`} />
+                    <span>{backfillingProductTypes ? 'Fixing…' : 'Fix Missing Categories'}</span>
                   </button>
 
                   <button
