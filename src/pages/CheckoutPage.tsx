@@ -725,7 +725,8 @@ export const CheckoutPage: React.FC = () => {
           city: form.city.trim(),
           state: form.state.trim(),
           postal_code: form.pincode.trim(),
-          country: form.country || "India"
+          country: form.country || "India",
+          is_same_as_shipping: true
         } : {
           first_name: form.billingFirstName.trim(),
           last_name: form.billingLastName.trim(),
@@ -735,8 +736,15 @@ export const CheckoutPage: React.FC = () => {
           city: form.billingCity.trim(),
           state: form.billingState.trim(),
           postal_code: form.billingPincode.trim(),
-          country: form.billingCountry || "India"
+          country: form.billingCountry || "India",
+          is_same_as_shipping: false
         },
+        // Sent explicitly because the backend's fallback for a missing
+        // flag is `billing_address ? Boolean(billing_address.is_same_as_shipping) : true`
+        // - and billing_address is always present above, so without this
+        // every saved profile silently recorded billing_same_as_shipping
+        // as false regardless of what the customer actually checked.
+        billing_same_as_shipping: form.sameAsShipping,
         gstin: form.gstin ? form.gstin.trim().toUpperCase() : null,
         business_name: verifiedGstData?.legal_name || null,
         gst_details: verifiedGstData || null,
