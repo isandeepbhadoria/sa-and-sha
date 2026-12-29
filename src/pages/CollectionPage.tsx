@@ -125,7 +125,19 @@ export const CollectionPage: React.FC = () => {
   const activeDressLengths = searchParams.get('dresslength')?.split(',') || [];
   const activeJacketLengths = searchParams.get('jacketlength')?.split(',') || [];
   const activeFabrics = searchParams.get('fabric')?.split(',') || [];
-  const priceMax = searchParams.get('pricemax') ? Number(searchParams.get('pricemax')) : 5000;
+
+  // The Price Range slider's ceiling used to be hardcoded at ₹5,000 — any
+  // product priced above that (e.g. a ₹6,999 jacket) was silently excluded
+  // from every category/collection page by default, with no way for a
+  // customer to even raise the slider past it, since its own max was fixed
+  // at the same number. Now derived from the actual catalog so it always
+  // covers every live product, rounded up to a clean step for the slider.
+  const catalogPriceCeiling = useMemo(() => {
+    const base = contextProducts && contextProducts.length > 0 ? contextProducts : products;
+    const highest = base.reduce((max, p) => (p.price > max ? p.price : max), 5000);
+    return Math.ceil(highest / 500) * 500;
+  }, [contextProducts]);
+  const priceMax = searchParams.get('pricemax') ? Number(searchParams.get('pricemax')) : catalogPriceCeiling;
 
   // Determine current category flags
   const currentCategory = useMemo(() => {
@@ -228,14 +240,6 @@ export const CollectionPage: React.FC = () => {
       p => p.status !== 'archived' && !p.isDecommissioned && p.status !== 'draft'
     );
 
-    // TEMP DEBUG — remove once the Rangrez Jacket visibility issue is resolved.
-    if (routeInfo.filterProductType === 'jackets') {
-      console.log('[TEMP DEBUG] CollectionPage source length:', (contextProducts && contextProducts.length > 0 ? contextProducts : products).length,
-        '| after base status filter:', result.length,
-        '| Rangrez present after base filter:', result.filter(p => (p.name || '').toLowerCase().includes('rangrez')).map(p => ({ id: p.id, status: p.status, productType: (p as any).productType, collection: p.collection }))
-      );
-    }
-
     // Search query support
     const searchVal = searchParams.get('search');
     if (searchVal) {
@@ -255,13 +259,6 @@ export const CollectionPage: React.FC = () => {
       result = result.filter(p => p.productType === routeInfo.filterProductType);
     }
 
-    // TEMP DEBUG — remove once the Rangrez Jacket visibility issue is resolved.
-    if (routeInfo.filterProductType === 'jackets') {
-      console.log('[TEMP DEBUG] after productType filter:', result.length,
-        '| Rangrez present:', result.some(p => (p.name || '').toLowerCase().includes('rangrez')),
-        '| routeInfo.filterProductType:', JSON.stringify(routeInfo.filterProductType)
-      );
-    }
     if (routeInfo.filterProductSubType) {
       result = result.filter(p => p.productSubType === routeInfo.filterProductSubType);
     }
@@ -502,9 +499,9 @@ export const CollectionPage: React.FC = () => {
         >
           <SlidersHorizontal className="w-4 h-4 text-[#B08D57]" />
           <span>Filters</span>
-          {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
+          {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < catalogPriceCeiling ? 1 : 0)) > 0 && (
             <span className="bg-[#B08D57] text-white rounded-full w-4 h-4 flex items-center justify-center text-[8px]">
-              {activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)}
+              {activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < catalogPriceCeiling ? 1 : 0)}
             </span>
           )}
         </button>
@@ -570,7 +567,7 @@ export const CollectionPage: React.FC = () => {
       </div>
 
       {/* Selected Filter Chips Row */}
-      {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < 5000 ? 1 : 0)) > 0 && (
+      {(activeSubCats.length + activeColors.length + activeSizes.length + activeFits.length + activePatterns.length + activeSleeves.length + activeCollars.length + activeDressLengths.length + activeJacketLengths.length + activeFabrics.length + (priceMax < catalogPriceCeiling ? 1 : 0)) > 0 && (
         <div className="flex flex-wrap items-center gap-2 bg-[#F4E6D7]/10 p-3 rounded border border-[#E5D2BC]/20 text-xs font-sans">
           <span className="font-bold text-[#2A211C]/60 uppercase tracking-widest text-[10px]">Active Filters:</span>
           
@@ -615,7 +612,7 @@ export const CollectionPage: React.FC = () => {
           ))}
 
           {/* Price Max */}
-          {priceMax < 5000 && (
+          {priceMax < catalogPriceCeiling && (
             <span className="bg-white border border-[#E5D2BC]/40 text-stone-800 px-2.5 py-1 rounded-full flex items-center gap-1.5 font-medium shadow-sm">
               <span>Under ₹{priceMax}</span>
               <button onClick={() => {
@@ -952,14 +949,14 @@ export const CollectionPage: React.FC = () => {
                       <input
                         type="range"
                         min="1500"
-                        max="5000"
+                        max={catalogPriceCeiling}
                         step="100"
                         value={priceMax}
                         onChange={handlePriceChange}
                         className="w-full accent-[#B08D57] h-1.5 bg-[#F4E6D7] rounded-lg cursor-pointer"
                         id="price-range-slider"
                       />
-                      <span className="text-[10px] font-sans text-[#2A211C]/60 leading-none">Max Limit: ₹5,000</span>
+                      <span className="text-[10px] font-sans text-[#2A211C]/60 leading-none">Max Limit: ₹{catalogPriceCeiling.toLocaleString('en-IN')}</span>
                     </div>
                   )}
                 </div>

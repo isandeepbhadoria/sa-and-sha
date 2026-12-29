@@ -55,13 +55,6 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Failed to fetch products from Firebase (expected if offline or using static data):', fbErr);
       }
 
-      // TEMP DEBUG — remove once the Rangrez Jacket visibility issue is resolved.
-      console.log('[TEMP DEBUG] fetched from Firestore:', fetched.length, 'docs. Rangrez matches:',
-        fetched.filter(f => (f.name || '').toLowerCase().includes('rangrez')).map(f => ({
-          id: f.id, name: f.name, status: f.status, productType: (f as any).productType, category: f.category, isDecommissioned: (f as any).isDecommissioned
-        }))
-      );
-
       // 1. Load locally created/modified custom products
       const localCustom = localStorage.getItem('kora_custom_products');
       const customProducts: Product[] = localCustom ? JSON.parse(localCustom) : [];
@@ -107,14 +100,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       staticProducts.push(...merged);
 
       setAllProducts(merged);
-      const liveProducts = merged.filter(p => p.status !== 'draft' && p.status !== 'archived' && !p.isDecommissioned);
-      setProducts(liveProducts);
-
-      // TEMP DEBUG — remove once the Rangrez Jacket visibility issue is resolved.
-      console.log('[TEMP DEBUG] merged total:', merged.length, '| live (shown on storefront):', liveProducts.length,
-        '| Rangrez in merged:', merged.filter(p => (p.name || '').toLowerCase().includes('rangrez')).length,
-        '| Rangrez in live:', liveProducts.filter(p => (p.name || '').toLowerCase().includes('rangrez')).length
-      );
+      setProducts(merged.filter(p => p.status !== 'draft' && p.status !== 'archived' && !p.isDecommissioned));
     } catch (error) {
       console.error('Error loading products from Firebase:', error);
       handleFirestoreError(error, OperationType.GET, 'products');
