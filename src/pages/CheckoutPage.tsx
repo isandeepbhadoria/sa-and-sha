@@ -1511,6 +1511,28 @@ export const CheckoutPage: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Everything below depends on a verified mobile number — a
+                    customer who types ahead while an OTP sits unsent would
+                    otherwise have those keystrokes silently overwritten the
+                    moment verification succeeds and a saved profile loads.
+                    Hiding these sections until isPhoneVerified removes both
+                    that overwrite risk and the premature "required field"
+                    red-highlighting on fields the customer hasn't reached
+                    yet (validateForm runs on every phone keystroke and
+                    flags every other empty required field at once). */}
+                {!isPhoneVerified && (
+                  <div className="bg-stone-50 border border-dashed border-stone-300 rounded-2xl p-6 text-center">
+                    <p className="text-sm font-medium text-stone-600">
+                      Verify your mobile number above to continue with your details.
+                    </p>
+                    <p className="text-xs text-stone-500 mt-1">
+                      Returning customers: your saved name, address and GST details will auto-fill here once verified.
+                    </p>
+                  </div>
+                )}
+
+                {isPhoneVerified && (
+                <>
                 {/* SECTION 2: PERSONAL INFORMATION */}
                 <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4">
                   <div className="flex items-center gap-2 text-stone-900 border-b border-stone-100 pb-3">
@@ -1584,7 +1606,7 @@ export const CheckoutPage: React.FC = () => {
                 </div>
 
                 {/* SECTION 4: PRIMARY SHIPPING ADDRESS */}
-                <div className={`bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4 transition-all ${!isPhoneVerified ? 'opacity-90' : ''}`}>
+                <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4">
                   <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                     <div className="flex items-center gap-2 text-stone-900">
                       <MapPin className="w-5 h-5 text-stone-700" />
@@ -1993,6 +2015,8 @@ export const CheckoutPage: React.FC = () => {
                     </label>
                   </div>
                 </div>
+                </>
+                )}
 
                 {/* NAVIGATION BUTTONS */}
                 <div className="grid grid-cols-2 gap-4 pt-2">
