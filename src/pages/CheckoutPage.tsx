@@ -1302,54 +1302,12 @@ export const CheckoutPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* SECTION 1: PERSONAL INFORMATION */}
-                <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4">
-                  <div className="flex items-center gap-2 text-stone-900 border-b border-stone-100 pb-3">
-                    <User className="w-5 h-5 text-stone-700" />
-                    <h2 className="font-serif text-lg font-medium">1. Personal Information</h2>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-medium text-stone-700 mb-1">
-                        First Name <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="firstName"
-                        required
-                        value={form.firstName}
-                        onChange={handleInputChange}
-                        placeholder="e.g. Rahul"
-                        className={`w-full px-3.5 py-2.5 bg-stone-50 border rounded-xl text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:bg-white transition-all ${errors.firstName ? 'border-rose-400 bg-rose-50/20' : 'border-stone-300'}`}
-                      />
-                      {errors.firstName && <span className="text-[11px] text-rose-500 mt-1 block">{errors.firstName}</span>}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-stone-700 mb-1">
-                        Last Name <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="lastName"
-                        required
-                        value={form.lastName}
-                        onChange={handleInputChange}
-                        placeholder="e.g. Sharma"
-                        className={`w-full px-3.5 py-2.5 bg-stone-50 border rounded-xl text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:bg-white transition-all ${errors.lastName ? 'border-rose-400 bg-rose-50/20' : 'border-stone-300'}`}
-                      />
-                      {errors.lastName && <span className="text-[11px] text-rose-500 mt-1 block">{errors.lastName}</span>}
-                    </div>
-                  </div>
-                </div>
-
-                {/* SECTION 2: PRIMARY CONTACT & SECURITY ANCHOR */}
+                {/* SECTION 1: PRIMARY CONTACT & SECURITY ANCHOR */}
                 <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4">
                   <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                     <div className="flex items-center gap-2 text-stone-900">
                       <Phone className="w-5 h-5 text-stone-700" />
-                      <h2 className="font-serif text-lg font-medium">2. Primary Contact & Security Anchor</h2>
+                      <h2 className="font-serif text-lg font-medium">1. Primary Contact & Security Anchor</h2>
                     </div>
                     <span className="text-xs font-semibold px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg">
                       Mandatory Step
@@ -1550,6 +1508,48 @@ export const CheckoutPage: React.FC = () => {
                         setSavedProfile(null);
                       }}
                     />
+                  </div>
+                </div>
+
+                {/* SECTION 2: PERSONAL INFORMATION */}
+                <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2 text-stone-900 border-b border-stone-100 pb-3">
+                    <User className="w-5 h-5 text-stone-700" />
+                    <h2 className="font-serif text-lg font-medium">2. Personal Information</h2>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 mb-1">
+                        First Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="firstName"
+                        required
+                        value={form.firstName}
+                        onChange={handleInputChange}
+                        placeholder="e.g. Rahul"
+                        className={`w-full px-3.5 py-2.5 bg-stone-50 border rounded-xl text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:bg-white transition-all ${errors.firstName ? 'border-rose-400 bg-rose-50/20' : 'border-stone-300'}`}
+                      />
+                      {errors.firstName && <span className="text-[11px] text-rose-500 mt-1 block">{errors.firstName}</span>}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 mb-1">
+                        Last Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="lastName"
+                        required
+                        value={form.lastName}
+                        onChange={handleInputChange}
+                        placeholder="e.g. Sharma"
+                        className={`w-full px-3.5 py-2.5 bg-stone-50 border rounded-xl text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:bg-white transition-all ${errors.lastName ? 'border-rose-400 bg-rose-50/20' : 'border-stone-300'}`}
+                      />
+                      {errors.lastName && <span className="text-[11px] text-rose-500 mt-1 block">{errors.lastName}</span>}
+                    </div>
                   </div>
                 </div>
 
