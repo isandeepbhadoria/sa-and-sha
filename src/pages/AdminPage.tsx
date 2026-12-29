@@ -498,6 +498,11 @@ export const AdminPage: React.FC = () => {
   const [formDetails, setFormDetails] = useState('');
   const [formCareInstructions, setFormCareInstructions] = useState('');
   const [formStatus, setFormStatus] = useState<'draft' | 'published'>('published');
+  // Drives the product's bestseller/newArrival booleans as a single
+  // mutually-exclusive choice (a product can't be both at once from this
+  // control) - see the Homepage Badge toggle next to Catalog Visibility
+  // Status below.
+  const [formHomepageBadge, setFormHomepageBadge] = useState<'bestseller' | 'new-arrival' | 'none'>('new-arrival');
   const [formStock, setFormStock] = useState<Record<string, number>>({});
 
   // File drag-and-drop state
@@ -1583,6 +1588,7 @@ export const AdminPage: React.FC = () => {
       setFormDetails((product.details || []).join('\n'));
       setFormCareInstructions((product.careInstructions || []).join('\n'));
       setFormStatus(product.status || 'published');
+      setFormHomepageBadge(product.bestseller ? 'bestseller' : (product.newArrival ? 'new-arrival' : 'none'));
       setFormStock(product.stock || {});
       const existingErpSkus = product.erpSkuBySize || {};
       setPickedErpSkuBySize(existingErpSkus);
@@ -1619,6 +1625,7 @@ export const AdminPage: React.FC = () => {
       setFormDetails('');
       setFormCareInstructions('');
       setFormStatus('published');
+      setFormHomepageBadge('new-arrival');
       setFormStock({});
       setPickedErpSkuBySize({});
       setIsPatternLocked(false);
@@ -2275,8 +2282,8 @@ export const AdminPage: React.FC = () => {
           images: entry.images,
           rating: editingProduct ? editingProduct.rating : 4.5,
           reviewCount: editingProduct ? editingProduct.reviewCount : 1,
-          bestseller: editingProduct ? editingProduct.bestseller : false,
-          newArrival: editingProduct ? editingProduct.newArrival : true,
+          bestseller: formHomepageBadge === 'bestseller',
+          newArrival: formHomepageBadge === 'new-arrival',
           dateAdded: editingProduct ? editingProduct.dateAdded : new Date().toISOString().split('T')[0],
           description: formDescription,
           details: detailsArray.length > 0 ? detailsArray : ['Premium quality fabric', 'Tailored stitching'],
@@ -4332,6 +4339,53 @@ export const AdminPage: React.FC = () => {
                             }`}
                           >
                             Published
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* HOMEPAGE BADGE TOGGLE — drives bestseller/newArrival
+                          as one mutually-exclusive choice. "None" means
+                          neither flag is set, so the product won't surface
+                          under Bestsellers or Fresh Arrivals. */}
+                      <div className="p-4 rounded-xl border border-stone-100 bg-stone-50 flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Homepage Badge</label>
+                          <p className="text-[10px] text-stone-400">Controls whether this shows under Bestsellers or Fresh Arrivals on the homepage/shop.</p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setFormHomepageBadge('bestseller')}
+                            className={`px-3 py-1.5 rounded text-[10px] font-bold uppercase transition-all cursor-pointer ${
+                              formHomepageBadge === 'bestseller'
+                                ? 'bg-[#B08D57] text-white shadow'
+                                : 'bg-white text-stone-500 border border-stone-200'
+                            }`}
+                          >
+                            Bestseller
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFormHomepageBadge('new-arrival')}
+                            className={`px-3 py-1.5 rounded text-[10px] font-bold uppercase transition-all cursor-pointer ${
+                              formHomepageBadge === 'new-arrival'
+                                ? 'bg-[#C98A82] text-white shadow'
+                                : 'bg-white text-stone-500 border border-stone-200'
+                            }`}
+                          >
+                            New Arrival
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFormHomepageBadge('none')}
+                            className={`px-3 py-1.5 rounded text-[10px] font-bold uppercase transition-all cursor-pointer ${
+                              formHomepageBadge === 'none'
+                                ? 'bg-stone-800 text-white shadow'
+                                : 'bg-white text-stone-500 border border-stone-200'
+                            }`}
+                          >
+                            None
                           </button>
                         </div>
                       </div>
