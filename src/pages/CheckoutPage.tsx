@@ -1541,6 +1541,21 @@ export const CheckoutPage: React.FC = () => {
 
                 {isPhoneVerified && (
                 <>
+                {isSavedAddressLoaded && savedProfile && (
+                  <div className="bg-gradient-to-r from-amber-50 to-[#FAF8F5] border border-amber-200 rounded-2xl p-5 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div>
+                      <p className="font-serif text-base font-semibold text-stone-900">
+                        Welcome back, {form.firstName || (form.fullName ? form.fullName.split(' ')[0] : 'there')}! Great to see you again.
+                      </p>
+                      <p className="text-xs text-stone-600 mt-0.5">
+                        We've filled in your saved details below to help you breeze through checkout.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 {/* SECTION 2: PERSONAL INFORMATION */}
                 <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4">
                   <div className="flex items-center gap-2 text-stone-900 border-b border-stone-100 pb-3">
@@ -1641,11 +1656,11 @@ export const CheckoutPage: React.FC = () => {
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div>
                           <p className="font-semibold text-amber-900 flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                            Welcome Back, {form.firstName ? `${form.firstName} ${form.lastName}` : (form.fullName || 'Valued Customer')}
+                            <MapPin className="w-3.5 h-3.5 text-amber-600" />
+                            Saved Address Found
                           </p>
                           <p className="text-stone-600 text-[11px] mt-0.5">
-                            Saved profile auto-populated with {customerAddresses.length} saved address{customerAddresses.length === 1 ? '' : 'es'}.
+                            Auto-populated with {customerAddresses.length} saved address{customerAddresses.length === 1 ? '' : 'es'}.
                           </p>
                         </div>
 
