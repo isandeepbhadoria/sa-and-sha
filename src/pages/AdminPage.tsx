@@ -502,7 +502,7 @@ export const AdminPage: React.FC = () => {
   // mutually-exclusive choice (a product can't be both at once from this
   // control) - see the Homepage Badge toggle next to Catalog Visibility
   // Status below.
-  const [formHomepageBadge, setFormHomepageBadge] = useState<'bestseller' | 'new-arrival' | 'none'>('new-arrival');
+  const [formHomepageBadge, setFormHomepageBadge] = useState<'bestseller' | 'new-arrival' | 'clearance-sale' | 'none'>('new-arrival');
   const [formStock, setFormStock] = useState<Record<string, number>>({});
 
   // File drag-and-drop state
@@ -1588,7 +1588,11 @@ export const AdminPage: React.FC = () => {
       setFormDetails((product.details || []).join('\n'));
       setFormCareInstructions((product.careInstructions || []).join('\n'));
       setFormStatus(product.status || 'published');
-      setFormHomepageBadge(product.bestseller ? 'bestseller' : (product.newArrival ? 'new-arrival' : 'none'));
+      setFormHomepageBadge(
+        product.bestseller ? 'bestseller' :
+        product.newArrival ? 'new-arrival' :
+        product.clearanceSale ? 'clearance-sale' : 'none'
+      );
       setFormStock(product.stock || {});
       const existingErpSkus = product.erpSkuBySize || {};
       setPickedErpSkuBySize(existingErpSkus);
@@ -2284,6 +2288,7 @@ export const AdminPage: React.FC = () => {
           reviewCount: editingProduct ? editingProduct.reviewCount : 1,
           bestseller: formHomepageBadge === 'bestseller',
           newArrival: formHomepageBadge === 'new-arrival',
+          clearanceSale: formHomepageBadge === 'clearance-sale',
           dateAdded: editingProduct ? editingProduct.dateAdded : new Date().toISOString().split('T')[0],
           description: formDescription,
           details: detailsArray.length > 0 ? detailsArray : ['Premium quality fabric', 'Tailored stitching'],
@@ -4343,17 +4348,20 @@ export const AdminPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* HOMEPAGE BADGE TOGGLE — drives bestseller/newArrival
-                          as one mutually-exclusive choice. "None" means
-                          neither flag is set, so the product won't surface
-                          under Bestsellers or Fresh Arrivals. */}
-                      <div className="p-4 rounded-xl border border-stone-100 bg-stone-50 flex items-center justify-between">
+                      {/* HOMEPAGE BADGE TOGGLE — drives bestseller/newArrival/
+                          clearanceSale as one mutually-exclusive choice. A
+                          product can be switched between any of these (or to
+                          "None") at any time by just re-picking a button here.
+                          "None" means no flag is set, so the product won't
+                          surface under Bestsellers, Fresh Arrivals, or End of
+                          Season Sale. */}
+                      <div className="p-4 rounded-xl border border-stone-100 bg-stone-50 space-y-3">
                         <div className="space-y-0.5">
                           <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Homepage Badge</label>
-                          <p className="text-[10px] text-stone-400">Controls whether this shows under Bestsellers or Fresh Arrivals on the homepage/shop.</p>
+                          <p className="text-[10px] text-stone-400">Controls whether this shows under Bestsellers, Fresh Arrivals, or End of Season Sale on the homepage/shop.</p>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => setFormHomepageBadge('bestseller')}
@@ -4375,6 +4383,17 @@ export const AdminPage: React.FC = () => {
                             }`}
                           >
                             New Arrival
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFormHomepageBadge('clearance-sale')}
+                            className={`px-3 py-1.5 rounded text-[10px] font-bold uppercase transition-all cursor-pointer ${
+                              formHomepageBadge === 'clearance-sale'
+                                ? 'bg-[#9C3B3B] text-white shadow'
+                                : 'bg-white text-stone-500 border border-stone-200'
+                            }`}
+                          >
+                            End of Season Sale
                           </button>
                           <button
                             type="button"

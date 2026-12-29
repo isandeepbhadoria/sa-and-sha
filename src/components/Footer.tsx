@@ -115,6 +115,9 @@ export const Footer: React.FC = () => {
               <li>
                 <Link to="/shop/bestsellers" className="hover:text-white transition-colors">Bestsellers</Link>
               </li>
+              <li>
+                <Link to="/shop/end-of-season-sale" className="hover:text-white transition-colors">End of Season Sale</Link>
+              </li>
             </ul>
           </div>
 

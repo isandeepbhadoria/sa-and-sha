@@ -47,6 +47,9 @@ export const CollectionPage: React.FC = () => {
       if (categorySlug === 'new-arrivals') {
         return getTaxonomyRouteInfo({ curatedSlug: 'new-arrivals' });
       }
+      if (categorySlug === 'end-of-season-sale') {
+        return getTaxonomyRouteInfo({ curatedSlug: 'end-of-season-sale' });
+      }
       if (categorySlug === 'polos') {
         return {
           isValid: false,
@@ -266,6 +269,8 @@ export const CollectionPage: React.FC = () => {
       result = result.filter(p => p.bestseller);
     } else if (routeInfo.curatedType === 'new-arrivals') {
       result = result.filter(p => p.newArrival);
+    } else if (routeInfo.curatedType === 'end-of-season-sale') {
+      result = result.filter(p => p.clearanceSale);
     }
 
     // Drawer Filters
@@ -311,6 +316,11 @@ export const CollectionPage: React.FC = () => {
       result.sort((a, b) => new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime());
     } else if (activeSort === 'best-selling' || routeInfo.curatedType === 'bestsellers') {
       result.sort((a, b) => (b.bestseller ? 1 : 0) - (a.bestseller ? 1 : 0));
+    } else if (routeInfo.curatedType === 'end-of-season-sale') {
+      // Biggest discount first — the whole point of this page.
+      const discountOf = (p: typeof result[number]) =>
+        p.compareAtPrice > p.price ? (p.compareAtPrice - p.price) / p.compareAtPrice : 0;
+      result.sort((a, b) => discountOf(b) - discountOf(a));
     } else if (activeSort === 'price-low-high') {
       result.sort((a, b) => a.price - b.price);
     } else if (activeSort === 'price-high-low') {

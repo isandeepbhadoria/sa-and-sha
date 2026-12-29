@@ -91,6 +91,7 @@ export const HomePage: React.FC = () => {
     }));
   }, [categoryImageOverrides]);
   const newArrivals = products.filter(p => p.newArrival).slice(0, 12);
+  const clearanceSaleProducts = products.filter(p => p.clearanceSale).slice(0, 12);
 
   const orgSchema = {
     "@context": "https://schema.org/",
@@ -201,6 +202,26 @@ export const HomePage: React.FC = () => {
         showBorderY={false}
       />
 
+      {/* 5b. END OF SEASON SALE (Auto-Scroll Horizontal Shelf) — hidden
+          until at least one product is tagged, since this flag starts
+          empty on every product. */}
+      {clearanceSaleProducts.length > 0 && (
+        <ProductCarouselShelf
+          idPrefix="eoss"
+          eyebrow="Limited Stock"
+          eyebrowColorClass="text-[#9C3B3B]"
+          title="End of Season Sale"
+          subtitle="Deep discounts on select styles — while stock lasts."
+          viewAllLink="/shop/end-of-season-sale"
+          viewAllId="all-eoss-link"
+          leftScrollId="eoss-scroll-left"
+          rightScrollId="eoss-scroll-right"
+          products={clearanceSaleProducts}
+          autoScrollIntervalMs={4500}
+          bgClassName="bg-[#9C3B3B]/5 py-16"
+          showBorderY={true}
+        />
+      )}
 
       {/* 6. EDITORIAL STORY BANNER */}
       <section className="w-full bg-[#2A211C] py-20 px-4 md:px-12 flex items-center justify-center text-center relative border-y border-[#E5D2BC]/20">

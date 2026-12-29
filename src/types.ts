@@ -61,6 +61,7 @@ export interface Product {
   reviewCount: number;
   bestseller: boolean;
   newArrival: boolean;
+  clearanceSale?: boolean;
   dateAdded: string; // YYYY-MM-DD format
   description: string;
   details: string[];

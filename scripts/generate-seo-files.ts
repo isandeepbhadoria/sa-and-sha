@@ -142,7 +142,7 @@ Sitemap: https://www.sa-and-sha.com/sitemap.xml`;
       "https://www.sa-and-sha.com/track-order",
     ];
 
-    const shopPages = ["all", "bestsellers", "new-arrivals"];
+    const shopPages = ["all", "bestsellers", "new-arrivals", "end-of-season-sale"];
     for (const page of shopPages) {
       staticAndCategoryUrls.push(`https://www.sa-and-sha.com/shop/${page}`);
     }

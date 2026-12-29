@@ -316,7 +316,7 @@ export interface TaxonomyRouteInfo {
   filterCollection?: MerchandisingCollectionId;
   filterProductType?: ProductTypeId;
   filterProductSubType?: ProductSubTypeId;
-  curatedType?: 'all' | 'bestsellers' | 'new-arrivals';
+  curatedType?: 'all' | 'bestsellers' | 'new-arrivals' | 'end-of-season-sale';
 }
 
 const SITE_BASE_URL = 'https://www.sa-and-sha.com';
@@ -381,6 +381,20 @@ export function getTaxonomyRouteInfo(params: {
         canonicalUrl: `${SITE_BASE_URL}/shop/new-arrivals`,
         breadcrumbs: [{ name: 'Home', url: '/' }, { name: 'New Arrivals' }],
         curatedType: 'new-arrivals'
+      };
+    }
+
+    if (curatedSlug === 'end-of-season-sale') {
+      return {
+        isValid: true,
+        isComingSoon: false,
+        title: `End of Season Sale | ${SITE_NAME}`,
+        h1: "End of Season Sale",
+        metaDescription: `Shop deep discounts on select dresses, tops, and co-ord sets from ${SITE_NAME} — limited stock, while it lasts.`,
+        canonicalPath: "/shop/end-of-season-sale",
+        canonicalUrl: `${SITE_BASE_URL}/shop/end-of-season-sale`,
+        breadcrumbs: [{ name: 'Home', url: '/' }, { name: 'End of Season Sale' }],
+        curatedType: 'end-of-season-sale'
       };
     }
 

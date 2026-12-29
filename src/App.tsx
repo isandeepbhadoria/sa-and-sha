@@ -149,9 +149,13 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/home" element={<HomePage />} />
               <Route path="/shop" element={<CollectionPage />} />
-              <Route path="/shop/all" element={<CollectionPage />} />
-              <Route path="/shop/bestsellers" element={<CollectionPage />} />
-              <Route path="/shop/new-arrivals" element={<CollectionPage />} />
+              {/* /shop/all, /shop/bestsellers, /shop/new-arrivals, /shop/end-of-season-sale
+                  etc. are all handled by the generic /shop/:categorySlug route below —
+                  do NOT add literal routes for them here. React Router ranks a literal
+                  static path above a dynamic :param path for the same URL, so a literal
+                  "/shop/bestsellers" route would win the match and leave categorySlug
+                  undefined in CollectionPage, silently falling through to "Shop All"
+                  (unfiltered) instead of filtering to bestsellers. */}
 
               {/* Canonical Collection Routes */}
               <Route path="/shop/collection/:collectionId" element={<CollectionPage />} />

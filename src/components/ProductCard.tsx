@@ -98,6 +98,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, printCount })
               New
             </span>
           )}
+          {product.clearanceSale && (
+            <span className="bg-[#9C3B3B] text-white px-2 py-0.5 rounded text-[9px] font-sans font-bold uppercase tracking-wider shadow">
+              EOSS
+            </span>
+          )}
           {hasDiscount && (
             <span className="bg-[#2A211C] text-[#FBF6EE] px-2 py-0.5 rounded text-[9px] font-sans font-bold uppercase tracking-wider shadow">
               {discountPercent}% OFF

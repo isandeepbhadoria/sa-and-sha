@@ -1607,7 +1607,7 @@ const VALID_ROOTS = [
 // through an in-memory cache (liveCategorySlugs/refreshLiveCategorySlugs
 // below) so the per-request check stays synchronous and cheap instead of
 // doing a Firestore read on every page load.
-const CURATED_SHOP_SLUGS = ["bestsellers", "new-arrivals", "all"];
+const CURATED_SHOP_SLUGS = ["bestsellers", "new-arrivals", "end-of-season-sale", "all"];
 
 // Convenience alias slugs — subtype-only shortcuts (e.g. /shop/tops) that
 // App.tsx redirects to their canonical /shop/product/:type/:subtype route.
@@ -15451,6 +15451,7 @@ async function startServer() {
         "/shop/all",
         "/shop/bestsellers",
         "/shop/new-arrivals",
+        "/shop/end-of-season-sale",
         // Collections
         "/shop/collection/apparel",
         "/shop/collection/accessories",

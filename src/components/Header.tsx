@@ -354,6 +354,15 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                         </li>
                         <li>
                           <Link
+                            to="/shop/end-of-season-sale"
+                            onClick={() => setIsDesktopShopOpen(false)}
+                            className="text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors block"
+                          >
+                            End of Season Sale
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
                             to="/shop/collection/accessories"
                             onClick={() => setIsDesktopShopOpen(false)}
                             className="text-[#2A211C]/85 hover:text-[#B08D57] font-medium transition-colors block"
@@ -423,6 +432,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
             >
               <span>Fresh Arrivals</span>
               <span className="bg-[#C98A82] text-white px-1.5 py-0.5 rounded-[3px] text-[8px] font-sans font-bold leading-none tracking-normal">NEW</span>
+            </NavLink>
+
+            {/* End of Season Sale link */}
+            <NavLink
+              to="/shop/end-of-season-sale"
+              className={({ isActive }) =>
+                `font-sans font-semibold text-[11px] lg:text-xs tracking-[0.2em] uppercase pb-1 border-b transition-colors flex items-center gap-1 ${
+                  isActive ? 'text-[#9C3B3B] border-[#9C3B3B]' : 'text-[#2A211C] hover:text-[#9C3B3B] border-transparent'
+                }`
+              }
+            >
+              <span>End of Season Sale</span>
+              <span className="bg-[#9C3B3B] text-white px-1.5 py-0.5 rounded-[3px] text-[8px] font-sans font-bold leading-none tracking-normal">SALE</span>
             </NavLink>
           </nav>
 
@@ -802,6 +824,14 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                         </Link>
 
                         <Link
+                          to="/shop/end-of-season-sale"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className="block py-1.5 min-h-[38px] hover:text-[#9C3B3B]"
+                        >
+                          End of Season Sale
+                        </Link>
+
+                        <Link
                           to="/shop/collection/accessories"
                           onClick={() => setIsMobileMenuOpen(false)}
                           className="block py-1.5 min-h-[38px] hover:text-[#B08D57]"
@@ -831,6 +861,16 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                 >
                   <span>Fresh Arrivals</span>
                   <span className="bg-[#C98A82] text-white px-2 py-0.5 rounded text-[9px] font-sans font-bold leading-none tracking-normal">NEW</span>
+                </Link>
+
+                {/* End of Season Sale */}
+                <Link
+                  to="/shop/end-of-season-sale"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center justify-between py-2.5 border-b border-[#E5D2BC]/20 hover:text-[#9C3B3B]"
+                >
+                  <span>End of Season Sale</span>
+                  <span className="bg-[#9C3B3B] text-white px-2 py-0.5 rounded text-[9px] font-sans font-bold leading-none tracking-normal">SALE</span>
                 </Link>
 
                 {/* Wishlist */}
