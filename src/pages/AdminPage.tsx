@@ -269,8 +269,13 @@ export const AdminPage: React.FC = () => {
     estimated_delivery_date: new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0],
     adminNotes: ''
   });
-  const [bluedartWeightKg, setBluedartWeightKg] = useState('0.5');
-  const [generatingAwb, setGeneratingAwb] = useState(false);
+  const [boxdWeightGm, setBoxdWeightGm] = useState('500');
+  const [boxdFetchingRates, setBoxdFetchingRates] = useState(false);
+  const [boxdRates, setBoxdRates] = useState<Array<{
+    courierId: number; courierName: string; totalCharges: number; estimatedDeliveryDate: string | null;
+  }> | null>(null);
+  const [boxdSelectedCourierId, setBoxdSelectedCourierId] = useState<number | null>(null);
+  const [boxdShipping, setBoxdShipping] = useState(false);
 
   const [statusNotesInput, setStatusNotesInput] = useState('');
   const [refundProviderConfirmed, setRefundProviderConfirmed] = useState(false);
@@ -446,6 +451,7 @@ export const AdminPage: React.FC = () => {
   const effectiveLegacyCategory = formProductType || editingProduct?.category || '';
   const [formMaterialType, setFormMaterialType] = useState<string>('');
   const [formTaxClass, setFormTaxClass] = useState<string>('');
+  const [formWeightGm, setFormWeightGm] = useState<string>('');
   // Sourced from the Material Type Master / Fit Profile Master admin
   // screens (see SimpleMasterListTab) instead of a hardcoded list, so
   // adding a new material/fit doesn't need a code change.
@@ -1332,48 +1338,81 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  // Books a real Blue Dart shipment for the order currently in the dispatch
-  // modal and fills the manual courier fields from the result — admin can
-  // still review/edit before confirming dispatch, or fall back to typing a
-  // different courier's details by hand as before.
-  const handleGenerateBluedartAwb = async () => {
+  // Fetches live Boxd Logistics courier rate options for this order's
+  // actual parcel weight — the admin picks one, then confirms with
+  // handleShipWithBoxd below. Doesn't book anything yet.
+  const handleFetchBoxdRates = async () => {
     if (!statusUpdateModal) return;
-    const weightKg = Number(bluedartWeightKg);
-    if (!weightKg || weightKg <= 0) {
-      showToast('Enter a valid shipment weight in kg.', 'error');
+    const weightGm = Number(boxdWeightGm);
+    if (!weightGm || weightGm <= 0) {
+      showToast('Enter a valid shipment weight in grams.', 'error');
       return;
     }
 
-    setGeneratingAwb(true);
+    setBoxdFetchingRates(true);
+    setBoxdRates(null);
+    setBoxdSelectedCourierId(null);
+    try {
+      const token = await getAdminAuthToken();
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const orderKey = statusUpdateModal.order.id || statusUpdateModal.order.order_id;
+      const res = await fetch(`/api/admin/orders/${orderKey}/boxd/rates?weightGm=${weightGm}`, { headers });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setBoxdRates(data.rates || []);
+        if (!data.rates || data.rates.length === 0) {
+          showToast('No couriers available from Boxd for this pincode/weight.', 'error');
+        }
+      } else {
+        showToast(data.error || 'Failed to fetch Boxd shipping rates.', 'error');
+      }
+    } catch (err: any) {
+      console.error('Error fetching Boxd rates:', err);
+      showToast('Network error fetching Boxd shipping rates.', 'error');
+    } finally {
+      setBoxdFetchingRates(false);
+    }
+  };
+
+  // Books the shipment with whichever courier the admin picked from the
+  // rate list and fills the manual courier fields from the result — same
+  // pattern as the old Blue Dart AWB handler, admin can still review/edit
+  // before confirming dispatch.
+  const handleShipWithBoxd = async () => {
+    if (!statusUpdateModal || !boxdSelectedCourierId) return;
+
+    setBoxdShipping(true);
     try {
       const token = await getAdminAuthToken();
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const orderKey = statusUpdateModal.order.id || statusUpdateModal.order.order_id;
-      const res = await fetch(`/api/admin/orders/${orderKey}/bluedart/generate-awb`, {
+      const res = await fetch(`/api/admin/orders/${orderKey}/boxd/ship`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ weightKg })
+        body: JSON.stringify({ courierId: boxdSelectedCourierId })
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
         setDispatchForm({
           ...dispatchForm,
-          courier_name: 'Blue Dart',
+          courier_name: data.courierName,
           tracking_number: data.awb,
           tracking_url: data.trackingUrl
         });
-        showToast(`Blue Dart AWB ${data.awb} generated and pickup scheduled.`);
+        showToast(`Boxd AWB ${data.awb} booked with ${data.courierName}.`);
       } else {
-        showToast(data.error || 'Failed to generate Blue Dart AWB.', 'error');
+        showToast(data.error || 'Failed to book the Boxd shipment.', 'error');
       }
     } catch (err: any) {
-      console.error('Error generating Blue Dart AWB:', err);
-      showToast('Network error generating Blue Dart AWB.', 'error');
+      console.error('Error booking Boxd shipment:', err);
+      showToast('Network error booking the Boxd shipment.', 'error');
     } finally {
-      setGeneratingAwb(false);
+      setBoxdShipping(false);
     }
   };
 
@@ -1520,6 +1559,7 @@ export const AdminPage: React.FC = () => {
       setFormProductSubType(product.productSubType || '');
       setFormMaterialType(product.materialType || '');
       setFormTaxClass(product.tax_class || '');
+      setFormWeightGm(product.weightGm ? String(product.weightGm) : '');
       setFormSku(product.sku || '');
       setFormStyleNumber(product.styleNumber || '');
       setFormPrice(product.price ? String(product.price) : '');
@@ -1732,6 +1772,7 @@ export const AdminPage: React.FC = () => {
       setFormProductSubType(sibling.productSubType || '');
       setFormMaterialType(sibling.materialType || '');
       setFormTaxClass(sibling.tax_class || '');
+      setFormWeightGm(sibling.weightGm ? String(sibling.weightGm) : '');
     }
   };
 
@@ -2215,6 +2256,7 @@ export const AdminPage: React.FC = () => {
           productSubType: formProductSubType ? (formProductSubType as any) : undefined,
           materialType: formMaterialType ? (formMaterialType as any) : undefined,
           tax_class: formTaxClass ? formTaxClass.trim() : undefined,
+          weightGm: formWeightGm ? Number(formWeightGm) : undefined,
           price: Number(formPrice),
           compareAtPrice: formCompareAtPrice ? Number(formCompareAtPrice) : 0,
           fabric: formFabric || 'Premium Fabric',
@@ -3792,6 +3834,22 @@ export const AdminPage: React.FC = () => {
                             Tax Class links this product to Product Tax Master. HSN and GST rates are managed separately in GST Tax Master.
                           </p>
                         </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Shipping Weight — grams (per unit)</label>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={formWeightGm}
+                          onChange={(e) => setFormWeightGm(e.target.value)}
+                          placeholder="e.g. 350"
+                          className="w-full sm:w-48 px-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white text-stone-900 text-xs font-medium"
+                        />
+                        <p className="text-[10px] text-stone-500">
+                          Used to size the parcel when a Boxd Logistics shipment auto-creates on order confirmation. Leave blank to use a flat per-item estimate.
+                        </p>
                       </div>
 
                       <div className="space-y-1">
@@ -5893,26 +5951,60 @@ export const AdminPage: React.FC = () => {
                     </div>
 
                     <div className="p-3 bg-[#B08D57]/5 border border-[#B08D57]/30 rounded-lg space-y-2">
-                      <label className="text-[10px] font-bold uppercase text-stone-600 block">Book via Blue Dart (optional)</label>
+                      <label className="text-[10px] font-bold uppercase text-stone-600 block">Ready to Ship via Boxd Logistics (optional)</label>
                       <div className="flex items-center gap-2">
                         <input
                           type="number"
-                          min="0.1"
-                          step="0.1"
-                          value={bluedartWeightKg}
-                          onChange={(e) => setBluedartWeightKg(e.target.value)}
-                          placeholder="Weight (kg)"
-                          className="w-28 px-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white text-stone-900 font-medium"
+                          min="1"
+                          step="1"
+                          value={boxdWeightGm}
+                          onChange={(e) => setBoxdWeightGm(e.target.value)}
+                          placeholder="Weight (grams)"
+                          className="w-32 px-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white text-stone-900 font-medium"
                         />
                         <button
                           type="button"
-                          onClick={handleGenerateBluedartAwb}
-                          disabled={generatingAwb}
-                          className="flex-1 px-3 py-2 bg-[#B08D57] hover:bg-[#A04D2E] text-white rounded font-bold text-[11px] uppercase tracking-wide transition-colors disabled:opacity-50 cursor-pointer"
+                          onClick={handleFetchBoxdRates}
+                          disabled={boxdFetchingRates}
+                          className="flex-1 px-3 py-2 bg-stone-700 hover:bg-stone-800 text-white rounded font-bold text-[11px] uppercase tracking-wide transition-colors disabled:opacity-50 cursor-pointer"
                         >
-                          {generatingAwb ? 'Booking with Blue Dart…' : 'Generate AWB & Schedule Pickup'}
+                          {boxdFetchingRates ? 'Fetching Rates…' : 'Get Courier Rates'}
                         </button>
                       </div>
+
+                      {boxdRates && boxdRates.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          {boxdRates.map((rate) => (
+                            <label
+                              key={rate.courierId}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border text-[11px] cursor-pointer ${boxdSelectedCourierId === rate.courierId ? 'border-[#B08D57] bg-[#B08D57]/10' : 'border-stone-200 bg-white'}`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <input
+                                  type="radio"
+                                  name="boxdCourier"
+                                  checked={boxdSelectedCourierId === rate.courierId}
+                                  onChange={() => setBoxdSelectedCourierId(rate.courierId)}
+                                />
+                                <span className="font-bold text-stone-800">{rate.courierName}</span>
+                                {rate.estimatedDeliveryDate && (
+                                  <span className="text-stone-500">· ETA {new Date(rate.estimatedDeliveryDate).toLocaleDateString()}</span>
+                                )}
+                              </span>
+                              <span className="font-mono font-bold text-stone-700">₹{rate.totalCharges.toFixed(2)}</span>
+                            </label>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={handleShipWithBoxd}
+                            disabled={!boxdSelectedCourierId || boxdShipping}
+                            className="w-full px-3 py-2 bg-[#B08D57] hover:bg-[#A04D2E] text-white rounded font-bold text-[11px] uppercase tracking-wide transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            {boxdShipping ? 'Booking…' : 'Ship with Selected Courier'}
+                          </button>
+                        </div>
+                      )}
+
                       <p className="text-[10px] text-stone-500">
                         Books a real shipment and fills the fields below. Leave courier fields blank above to type a different courier's details manually instead.
                       </p>

@@ -126,16 +126,26 @@ import {
   buildProviderNeutralShipment,
   buildOrderStatusTimeline,
   refreshBluedartTrackingIfNeeded,
+  refreshBoxdTrackingIfNeeded,
   getTrackingOtpSecret,
   hashOtp,
   safeCompareHashes,
   hashSessionToken
 } from "./src/server/trackingHelpers";
 import {
-  bluedartCheckPincode,
   bluedartGenerateWaybill,
   BluedartApiError
 } from "./src/server/bluedartClient";
+import {
+  boxdGetRates,
+  boxdShipOrder,
+  boxdTrackByAwb,
+  boxdCancelUnshippedOrder,
+  boxdCancelShipment,
+  boxdWarehousePincode,
+  BoxdApiError
+} from "./src/server/boxdlogisticsClient";
+import { syncOrderToBoxd } from "./src/server/boxdOrderSync";
 import {
   CustomerProfileDoc,
   CustomerAddress,
@@ -4486,10 +4496,11 @@ async function startServer() {
       const orderData = tokenSnap.docs[0].data();
       const statusRaw = (orderData.order_status || orderData.status || "placed").toLowerCase();
 
-      // Mutates orderData in place with real Blue Dart scans when shipped
-      // via Blue Dart and due for a refresh — falls back silently to the
-      // synthetic timeline below on any failure.
+      // Mutates orderData in place with real Blue Dart / Boxd scans when
+      // shipped via one of them and due for a refresh — falls back
+      // silently to the synthetic timeline below on any failure.
       await refreshBluedartTrackingIfNeeded(adminDb, orderData, tokenSnap.docs[0].id);
+      await refreshBoxdTrackingIfNeeded(adminDb, orderData, tokenSnap.docs[0].id);
 
       // Privacy-Safe Items Snapshot (NO PRICES)
       const rawItems = Array.isArray(orderData.items) ? orderData.items : [];
@@ -4551,21 +4562,51 @@ async function startServer() {
     }
   });
 
-  // GET /api/shipping/pincode-check?pincode=XXXXXX - Public Blue Dart
-  // serviceability check, used on the checkout page before payment.
+  // GET /api/shipping/pincode-check?pincode=XXXXXX - Public Boxd Logistics
+  // serviceability check, used on the checkout page before payment. Asks
+  // the rate calculator (the only Boxd endpoint that reflects per-pincode
+  // courier availability) for a nominal 500g parcel in both payment modes
+  // — a non-empty result means at least one courier serves that pincode
+  // for that mode.
   app.get("/api/shipping/pincode-check", async (req, res) => {
+    const pincode = (req.query.pincode || "").toString().trim();
     try {
-      const pincode = (req.query.pincode || "").toString().trim();
       if (!/^\d{6}$/.test(pincode)) {
         return res.status(400).json({ success: false, error: "Enter a valid 6-digit pincode." });
       }
-      const result = await bluedartCheckPincode(pincode);
-      return res.json({ success: true, ...result });
+
+      const nominalRateParams = {
+        pickupPincode: boxdWarehousePincode(),
+        shippingPincode: pincode,
+        packageLengthInCm: 30,
+        packageBreadthInCm: 25,
+        packageHeightInCm: 5,
+        packageWeightInGm: 500
+      };
+
+      const [prepaidRates, codRates] = await Promise.all([
+        boxdGetRates({ ...nominalRateParams, paymentMode: "prepaid" }).catch(() => []),
+        boxdGetRates({ ...nominalRateParams, paymentMode: "cod" }).catch(() => [])
+      ]);
+
+      const prepaidAvailable = prepaidRates.length > 0;
+      const codAvailable = codRates.length > 0;
+
+      return res.json({
+        success: true,
+        pincode,
+        serviceable: prepaidAvailable || codAvailable,
+        city: null,
+        state: null,
+        codAvailable,
+        prepaidAvailable,
+        errorMessage: prepaidAvailable || codAvailable ? null : "This pincode isn't currently serviceable."
+      });
     } catch (err: any) {
-      if (err instanceof BluedartApiError) {
+      if (err instanceof BoxdApiError) {
         return res.status(200).json({
           success: true,
-          pincode: (req.query.pincode || "").toString().trim(),
+          pincode,
           serviceable: false,
           city: null,
           state: null,
@@ -7928,6 +7969,166 @@ async function startServer() {
     }
   });
 
+  // Shared order lookup for the Boxd routes below — same by-doc-id-then-
+  // by-order_id fallback used by the Blue Dart route above.
+  async function findOrderForBoxd(id: string): Promise<{ docRefId: string; order: any } | null> {
+    const adminDb = getAdminDb();
+    const docSnapById = await adminDb.collection("orders").doc(id).get();
+    const docSnap = docSnapById.exists
+      ? docSnapById
+      : (await adminDb.collection("orders").where("order_id", "==", id).limit(1).get()).docs[0];
+    if (!docSnap || !docSnap.exists) return null;
+    return { docRefId: docSnap.id, order: docSnap.data() };
+  }
+
+  // GET /api/admin/orders/:id/boxd/rates - Fetches live courier rate
+  // options from Boxd for this order's actual (admin-entered) parcel
+  // weight/dims, so the admin can pick a courier before shipping. Doesn't
+  // book anything.
+  app.get("/api/admin/orders/:id/boxd/rates", async (req, res) => {
+    const adminAuth = await verifyAdminRequest(req);
+    if (!adminAuth.authorized) {
+      return res.status(401).json({ success: false, error: adminAuth.error || "Unauthorized admin access." });
+    }
+
+    try {
+      const { id } = req.params;
+      const weightGm = Number(req.query.weightGm);
+      if (!weightGm || weightGm <= 0) {
+        return res.status(400).json({ success: false, error: "A valid shipment weight (grams) is required." });
+      }
+      const lengthCm = Number(req.query.lengthCm) || 30;
+      const breadthCm = Number(req.query.breadthCm) || 25;
+      const heightCm = Number(req.query.heightCm) || 5;
+
+      const found = await findOrderForBoxd(id);
+      if (!found) return res.status(404).json({ success: false, error: `Order '${id}' not found.` });
+      const { order } = found;
+
+      const pincode = (order.pincode || "").toString().trim();
+      if (!pincode) {
+        return res.status(400).json({ success: false, error: "Order has no shipping pincode on file." });
+      }
+      const isCod = (order.payment_method || "").toString().toLowerCase() === "cod";
+
+      const rates = await boxdGetRates({
+        paymentMode: isCod ? "cod" : "prepaid",
+        pickupPincode: boxdWarehousePincode(),
+        shippingPincode: pincode,
+        packageLengthInCm: lengthCm,
+        packageBreadthInCm: breadthCm,
+        packageHeightInCm: heightCm,
+        packageWeightInGm: weightGm
+      });
+
+      return res.json({ success: true, rates });
+    } catch (err: any) {
+      if (err instanceof BoxdApiError) {
+        console.error("Boxd rate lookup failed:", err.message, err.raw);
+        return res.status(502).json({ success: false, error: `Boxd: ${err.message}` });
+      }
+      console.error("Error in GET /api/admin/orders/:id/boxd/rates:", err);
+      return res.status(500).json({ success: false, error: "Failed to fetch Boxd shipping rates." });
+    }
+  });
+
+  // POST /api/admin/orders/:id/boxd/ship - Books the shipment with the
+  // admin-selected courier and returns the AWB. Does NOT change order
+  // status itself — same pattern as the Blue Dart route above, the admin
+  // UI feeds the result into the existing PATCH .../status "dispatched" flow.
+  app.post("/api/admin/orders/:id/boxd/ship", async (req, res) => {
+    const adminAuth = await verifyAdminRequest(req);
+    if (!adminAuth.authorized) {
+      return res.status(401).json({ success: false, error: adminAuth.error || "Unauthorized admin access." });
+    }
+
+    try {
+      const { id } = req.params;
+      const courierId = Number(req.body?.courierId);
+      if (!courierId) {
+        return res.status(400).json({ success: false, error: "A courier must be selected before shipping." });
+      }
+
+      const found = await findOrderForBoxd(id);
+      if (!found) return res.status(404).json({ success: false, error: `Order '${id}' not found.` });
+      let { docRefId, order } = found;
+
+      // The order should already have a boxd_order_id from the
+      // auto-create-on-confirm hook (see boxdOrderSync.ts). If that failed
+      // earlier (boxd_sync_status: 'failed') or hasn't run yet, retry it
+      // now inline rather than leaving the admin stuck.
+      if (!order.boxd_order_id) {
+        const adminDb = getAdminDb();
+        await syncOrderToBoxd({ adminDb, docRefId, order, brandPrefix: "SAS" });
+        const refreshed = await adminDb.collection("orders").doc(docRefId).get();
+        order = refreshed.data();
+        if (!order?.boxd_order_id) {
+          return res.status(502).json({
+            success: false,
+            error: order?.boxd_sync_error
+              ? `Boxd: ${order.boxd_sync_error}`
+              : "Could not create this order on Boxd. Try again in a moment."
+          });
+        }
+      }
+
+      const result = await boxdShipOrder(order.boxd_order_id, courierId);
+
+      return res.json({
+        success: true,
+        awb: result.awbNumber,
+        courierName: result.courierName,
+        trackingUrl: `https://boxdlogistics.in/track-order.php?awb=${encodeURIComponent(result.awbNumber)}`,
+        freightCharges: result.freightCharges,
+        codCharges: result.codCharges,
+        totalCharges: result.totalCharges
+      });
+    } catch (err: any) {
+      if (err instanceof BoxdApiError) {
+        console.error("Boxd ship order failed:", err.message, err.raw);
+        return res.status(502).json({ success: false, error: `Boxd: ${err.message}` });
+      }
+      console.error("Error in POST /api/admin/orders/:id/boxd/ship:", err);
+      return res.status(500).json({ success: false, error: "Failed to book the Boxd shipment." });
+    }
+  });
+
+  // POST /api/admin/orders/:id/boxd/cancel - Cancels the Boxd order/shipment
+  // (pre-ship cancel if no AWB was generated yet, post-ship cancel-shipment
+  // otherwise). Does not touch the order's own status in Firestore.
+  app.post("/api/admin/orders/:id/boxd/cancel", async (req, res) => {
+    const adminAuth = await verifyAdminRequest(req);
+    if (!adminAuth.authorized) {
+      return res.status(401).json({ success: false, error: adminAuth.error || "Unauthorized admin access." });
+    }
+
+    try {
+      const { id } = req.params;
+      const found = await findOrderForBoxd(id);
+      if (!found) return res.status(404).json({ success: false, error: `Order '${id}' not found.` });
+      const { order } = found;
+
+      if (!order.boxd_order_id) {
+        return res.status(400).json({ success: false, error: "This order has no Boxd shipment to cancel." });
+      }
+
+      if (order.tracking_number) {
+        await boxdCancelShipment(order.boxd_order_id, order.tracking_number);
+      } else {
+        await boxdCancelUnshippedOrder(order.boxd_order_id);
+      }
+
+      return res.json({ success: true });
+    } catch (err: any) {
+      if (err instanceof BoxdApiError) {
+        console.error("Boxd cancel failed:", err.message, err.raw);
+        return res.status(502).json({ success: false, error: `Boxd: ${err.message}` });
+      }
+      console.error("Error in POST /api/admin/orders/:id/boxd/cancel:", err);
+      return res.status(500).json({ success: false, error: "Failed to cancel the Boxd shipment." });
+    }
+  });
+
   // 2. Admin API: Authoritatively Update Order Status & Dispatch Transactional Emails
   const ALLOWED_STATUS_TRANSITIONS: Record<string, string[]> = {
     placed: ["processing", "cancelled"],
@@ -8676,6 +8877,79 @@ async function startServer() {
   app.post("/api/admin/orders/:id/refund", handleAdminCancelAndRefund);
   app.post("/api/admin/orders/:id/cancel-and-refund", handleAdminCancelAndRefund);
   app.post("/api/admin/orders/:id/reconcile-refund", handleAdminRefundReconciliation);
+
+  // POST /api/webhooks/boxd - Receives tracking_update pushes from Boxd
+  // Logistics (registered once via boxd/webhook/create with
+  // webhook_auth_type "custom" / webhook_token = BOXD_WEBHOOK_SECRET, sent
+  // back as `Authorization: Bearer <token>` on every delivery). Updates
+  // the matching order's tracking history/status — never throws past this
+  // handler; an unmatched order is logged and acknowledged (200) since
+  // retrying won't fix a missing link, but any Firestore error replies
+  // non-200 so Boxd retries per their own delivery-retry policy.
+  app.post("/api/webhooks/boxd", async (req, res) => {
+    const webhookSecret = process.env.BOXD_WEBHOOK_SECRET;
+    if (!webhookSecret || !webhookSecret.trim()) {
+      console.warn("[BOXD WEBHOOK SECURITY] Missing or empty BOXD_WEBHOOK_SECRET environment variable on server.");
+      return res.status(500).json({ success: false, error: "Boxd webhook secret not configured on server." });
+    }
+
+    const authHeader = (req.headers["authorization"] as string) || "";
+    if (authHeader !== `Bearer ${webhookSecret.trim()}`) {
+      console.warn("[BOXD WEBHOOK SECURITY] Rejected delivery with invalid/missing Authorization header.");
+      return res.status(401).json({ success: false, error: "Invalid webhook token." });
+    }
+
+    try {
+      const {
+        order_id: boxdOrderId,
+        awb_number: awbNumber,
+        status_code: statusCode,
+        status,
+        status_description: statusDescription,
+        expected_delivery_date: expectedDeliveryDate,
+        rto_status: rtoStatus,
+        location,
+        datetime
+      } = req.body || {};
+
+      const adminDb = getAdminDb();
+      let docSnap =
+        boxdOrderId != null
+          ? (await adminDb.collection("orders").where("boxd_order_id", "==", boxdOrderId).limit(1).get()).docs[0]
+          : undefined;
+      if (!docSnap && awbNumber) {
+        docSnap = (await adminDb.collection("orders").where("tracking_number", "==", awbNumber).limit(1).get()).docs[0];
+      }
+
+      if (!docSnap) {
+        console.warn(`[BOXD WEBHOOK] No matching order for boxd order_id=${boxdOrderId} awb=${awbNumber}. Acknowledging without update.`);
+        return res.status(200).json({ success: true, matched: false });
+      }
+
+      // Appends into the same shipment_events field buildProviderNeutralShipment
+      // (trackingHelpers.ts) already prefers when present — same shape its
+      // Boxd live-sync (refreshBoxdTrackingIfNeeded) writes on a full pull,
+      // so the customer tracking page reads one consistent event list
+      // regardless of whether it got there via this push or that pull.
+      await docSnap.ref.update({
+        boxd_estimated_delivery_date: expectedDeliveryDate || null,
+        boxd_is_rto: (rtoStatus || "").toString().toLowerCase() === "y",
+        shipment_events: FieldValue.arrayUnion({
+          code: (statusCode || status || "unknown").toString().toUpperCase(),
+          label: statusDescription || status || "Shipment Update",
+          location: location || null,
+          occurred_at: datetime || new Date().toISOString(),
+          description: statusDescription || status || "Shipment update received.",
+          source: "boxd"
+        })
+      });
+
+      return res.status(200).json({ success: true, matched: true });
+    } catch (err: any) {
+      console.error("Error in POST /api/webhooks/boxd:", err);
+      return res.status(500).json({ success: false, error: "Failed to process Boxd webhook delivery." });
+    }
+  });
 
   // 5. Consolidated & Hardened Razorpay Webhook Endpoint
   app.post("/api/webhooks/razorpay", async (req, res) => {
@@ -10397,6 +10671,14 @@ async function startServer() {
         console.log(`[GST INVOICE AUTO-GEN SKIPPED] Order #${order_id} not eligible for invoice finalization at checkout creation.`);
       }
 
+      // Auto-create the Boxd Logistics order record now that payment is
+      // confirmed — fire-and-forget, never blocks the checkout response.
+      // See boxdOrderSync.ts: this only creates Boxd's order resource, it
+      // does not book a courier/AWB (that's the admin's "Ready to Ship" step).
+      syncOrderToBoxd({ adminDb, docRefId, order: { ...orderPayload, order_id }, brandPrefix: 'SAS' }).catch(err => {
+        console.error(`[BOXD SYNC ERROR] Order #${order_id}:`, err);
+      });
+
       const sessionTokenId = verifiedCustomerSessionId || verificationSessionId;
       let syncedProfileDocIdForNotif: string | null = null;
       const verifiedIdentity = await resolveVerifiedCustomerIdentity(adminDb, {
@@ -10846,6 +11128,14 @@ async function startServer() {
 
       // Note: COD orders do NOT auto-finalize GST invoices upon order placement.
       // GST Tax Invoices for COD orders are finalized upon dispatch/fulfillment/delivery confirmation.
+
+      // Auto-create the Boxd Logistics order record now that the COD order
+      // is placed — fire-and-forget, never blocks the checkout response.
+      // See boxdOrderSync.ts: this only creates Boxd's order resource, it
+      // does not book a courier/AWB (that's the admin's "Ready to Ship" step).
+      syncOrderToBoxd({ adminDb, docRefId, order: { ...orderPayload, order_id }, brandPrefix: 'SAS' }).catch(err => {
+        console.error(`[BOXD SYNC ERROR] Order #${order_id}:`, err);
+      });
 
       const sessionTokenId = verifiedCustomerSessionId || verificationSessionId;
       let syncedProfileDocIdForNotif: string | null = null;

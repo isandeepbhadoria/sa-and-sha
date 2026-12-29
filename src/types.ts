@@ -93,6 +93,11 @@ export interface Product {
   // legacy products saved before this existed; they just sort after any
   // print that has an explicit order.
   variantSortOrder?: number;
+  // Single-unit shipping weight in grams, used to size the package Boxd
+  // Logistics is told about when a shipment auto-creates on order confirm
+  // (see boxdOrderSync.ts). Absent on legacy products — callers fall back
+  // to a flat per-unit estimate rather than treating this as required.
+  weightGm?: number;
 }
 
 export interface CartItem {

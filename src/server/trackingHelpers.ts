@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { bluedartTrackShipment, BluedartApiError } from './bluedartClient';
+import { boxdTrackByAwb, BoxdApiError } from './boxdlogisticsClient';
 
 /**
  * Generates a cryptographically secure, URL-safe, non-sequential tracking token.
@@ -183,7 +184,7 @@ export function maskEmail(email: string): string {
  * Construct Provider-Neutral Shipment Model
  */
 export interface ProviderNeutralShipment {
-  provider: 'bluedart' | 'other' | null;
+  provider: 'bluedart' | 'boxd' | 'other' | null;
   awb_number: string | null;
   current_status: string | null;
   status_code: string | null;
@@ -203,6 +204,11 @@ export interface ProviderNeutralShipment {
 export function buildProviderNeutralShipment(orderData: any): ProviderNeutralShipment {
   const courierName = (orderData.courier_name || '').toLowerCase();
   const isBlueDart = courierName.includes('bluedart') || courierName.includes('blue dart');
+  // Boxd is a multi-courier aggregator (courier_name is whichever carrier
+  // it booked — Delhivery, Ekart, Xpressbees, ...), so it can't be
+  // detected by name the way the single-carrier Blue Dart case is —
+  // presence of boxd_order_id is the real signal.
+  const isBoxd = !isBlueDart && Boolean(orderData.boxd_order_id);
   const awb = orderData.tracking_number || orderData.awb || null;
   const rawStatus = (orderData.order_status || orderData.status || 'placed').toLowerCase();
 
@@ -250,7 +256,7 @@ export function buildProviderNeutralShipment(orderData: any): ProviderNeutralShi
       location: orderData.dispatch_location || 'Dispatch Hub',
       occurred_at: orderData.shipped_at || new Date().toISOString(),
       description: `Handed over to ${orderData.courier_name || 'Courier Partner'}${awb ? ` (AWB: ${awb})` : ''}.`,
-      source: isBlueDart ? 'bluedart' : 'courier'
+      source: isBlueDart ? 'bluedart' : isBoxd ? 'boxd' : 'courier'
     });
   }
 
@@ -261,7 +267,7 @@ export function buildProviderNeutralShipment(orderData: any): ProviderNeutralShi
       location: orderData.city || 'Local Destination Hub',
       occurred_at: orderData.out_for_delivery_at || new Date().toISOString(),
       description: 'Courier executive is out for delivery to your address.',
-      source: isBlueDart ? 'bluedart' : 'courier'
+      source: isBlueDart ? 'bluedart' : isBoxd ? 'boxd' : 'courier'
     });
   }
 
@@ -272,12 +278,12 @@ export function buildProviderNeutralShipment(orderData: any): ProviderNeutralShi
       location: `${orderData.city || 'Destination'}, ${orderData.state || ''}`,
       occurred_at: orderData.delivered_at || new Date().toISOString(),
       description: 'Package delivered successfully.',
-      source: isBlueDart ? 'bluedart' : 'courier'
+      source: isBlueDart ? 'bluedart' : isBoxd ? 'boxd' : 'courier'
     });
   }
 
   return {
-    provider: isBlueDart ? 'bluedart' : orderData.courier_name ? 'other' : null,
+    provider: isBlueDart ? 'bluedart' : isBoxd ? 'boxd' : orderData.courier_name ? 'other' : null,
     awb_number: awb,
     current_status: rawStatus,
     status_code: rawStatus.toUpperCase(),
@@ -373,6 +379,63 @@ export async function refreshBluedartTrackingIfNeeded(
       console.warn(`[BLUEDART TRACKING] Unexpected error syncing AWB ${awb}:`, err);
     }
     // Swallow — caller falls back to the synthetic timeline.
+  }
+}
+
+const BOXD_SYNC_MIN_INTERVAL_MS = 10 * 60 * 1000; // don't hit Boxd more than once per 10 min per order
+
+/**
+ * Same role as refreshBluedartTrackingIfNeeded above, for orders shipped
+ * via Boxd — detected via boxd_order_id (not courier name, since Boxd is
+ * multi-courier; see buildProviderNeutralShipment's isBoxd comment). This
+ * is a best-effort top-up on top of the near-real-time webhook push (see
+ * /api/webhooks/boxd in server.ts, which appends into the same
+ * shipment_events field) — it does a full overwrite from Boxd's own
+ * tracking history, so it self-heals if a webhook delivery was ever missed.
+ */
+export async function refreshBoxdTrackingIfNeeded(
+  adminDb: Firestore,
+  orderData: any,
+  docId: string
+): Promise<void> {
+  const awb = orderData.tracking_number || orderData.awb;
+  if (!orderData.boxd_order_id || !awb) return;
+
+  const status = (orderData.order_status || orderData.status || '').toLowerCase();
+  if (['delivered', 'cancelled', 'returned_to_origin'].includes(status)) return;
+
+  const lastSynced = orderData.boxd_synced_at ? new Date(orderData.boxd_synced_at).getTime() : 0;
+  if (Date.now() - lastSynced < BOXD_SYNC_MIN_INTERVAL_MS) return;
+
+  try {
+    const live = await boxdTrackByAwb(awb);
+    const events = live.history.map((h) => ({
+      code: h.status.toUpperCase(),
+      label: h.description || h.status,
+      location: h.location || null,
+      occurred_at: h.datetime,
+      description: h.description || h.status,
+      source: 'boxd'
+    }));
+
+    const updateFields = {
+      shipment_events: events,
+      boxd_status_text: live.status,
+      boxd_synced_at: new Date().toISOString()
+    };
+
+    orderData.shipment_events = updateFields.shipment_events;
+    orderData.boxd_status_text = updateFields.boxd_status_text;
+    orderData.boxd_synced_at = updateFields.boxd_synced_at;
+
+    await adminDb.collection('orders').doc(docId).update(updateFields);
+  } catch (err) {
+    if (err instanceof BoxdApiError) {
+      console.warn(`[BOXD TRACKING] Live sync failed for AWB ${awb}:`, err.message);
+    } else {
+      console.warn(`[BOXD TRACKING] Unexpected error syncing AWB ${awb}:`, err);
+    }
+    // Swallow — caller falls back to the synthetic timeline / webhook events.
   }
 }
 

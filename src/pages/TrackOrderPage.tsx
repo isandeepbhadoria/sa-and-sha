@@ -46,7 +46,7 @@ interface ShipmentEvent {
 }
 
 interface ProviderNeutralShipment {
-  provider: 'bluedart' | 'other' | null;
+  provider: 'bluedart' | 'boxd' | 'other' | null;
   awb_number: string | null;
   current_status: string | null;
   status_code: string | null;
