@@ -418,8 +418,12 @@ export const AdminPage: React.FC = () => {
   const { allProducts, refreshProducts, isProductsLoaded } = useShop();
   const [productSearch, setProductSearch] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('All');
+  // 'list' = the flat searchable/sortable table; 'styles' = the Pattern
+  // Browser (ERP styles grid), browsable directly instead of only from
+  // inside Create Brand-New Product.
+  const [productCatalogView, setProductCatalogView] = useState<'list' | 'styles'>('list');
+  const [productSort, setProductSort] = useState<'newest' | 'oldest' | 'styleNumber' | 'name' | 'priceLow' | 'priceHigh'>('newest');
   const [syncingPrices, setSyncingPrices] = useState(false);
-  const [backfillingProductTypes, setBackfillingProductTypes] = useState(false);
   const hasAutoSyncedPrices = useRef(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
@@ -1421,31 +1425,6 @@ export const AdminPage: React.FC = () => {
   // reachable by direct link/search, yet never show up on its own category
   // page. Only ever fills in a missing productType; never overwrites one
   // that's already set, so this is safe to run as many times as needed.
-  const handleBackfillProductTypes = async () => {
-    setBackfillingProductTypes(true);
-    try {
-      const token = await getAdminAuthToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch('/api/admin/catalog/backfill-product-type', { method: 'POST', headers });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        if (data.updated > 0) {
-          showToast(`Fixed ${data.updated} product${data.updated === 1 ? '' : 's'} missing from their category page.`);
-        } else {
-          showToast('Nothing to fix — every product already has a Product Type set.');
-        }
-      } else {
-        showToast(data.error || 'Failed to backfill product types.', 'error');
-      }
-    } catch (err: any) {
-      console.error('Error backfilling product types:', err);
-      showToast('Network error backfilling product types.', 'error');
-    } finally {
-      setBackfillingProductTypes(false);
-    }
-  };
 
   const handleRetryEmail = async (orderId: string, eventType: string) => {
     setRetryingEmailStatus(eventType);
@@ -2544,17 +2523,40 @@ export const AdminPage: React.FC = () => {
     return matchesSearch && matchesStatus;
   });
 
+  // Style Number sorts numerically on its leading digits (so "#105" comes
+  // before "#1321", not after it as a plain string compare would).
+  const styleNumberSortValue = (styleNumber?: string): number => {
+    const digits = (styleNumber || '').replace(/[^0-9]/g, '');
+    return digits ? parseInt(digits, 10) : Number.MAX_SAFE_INTEGER;
+  };
+
   const filteredProducts = allProducts.filter(p => {
-    const matchesSearch = 
+    const matchesSearch =
       p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
       (p.sku && p.sku.toLowerCase().includes(productSearch.toLowerCase())) ||
       (p.color && p.color.toLowerCase().includes(productSearch.toLowerCase()));
 
-    const matchesCategory = 
-      productCategoryFilter === 'All' || 
+    const matchesCategory =
+      productCategoryFilter === 'All' ||
       p.category.toLowerCase() === productCategoryFilter.toLowerCase();
 
     return matchesSearch && matchesCategory;
+  }).sort((a, b) => {
+    switch (productSort) {
+      case 'oldest':
+        return (a.dateAdded || '').localeCompare(b.dateAdded || '');
+      case 'styleNumber':
+        return styleNumberSortValue(a.styleNumber) - styleNumberSortValue(b.styleNumber);
+      case 'name':
+        return a.name.localeCompare(b.name);
+      case 'priceLow':
+        return (a.price || 0) - (b.price || 0);
+      case 'priceHigh':
+        return (b.price || 0) - (a.price || 0);
+      case 'newest':
+      default:
+        return (b.dateAdded || '').localeCompare(a.dateAdded || '');
+    }
   });
 
   // Grouped sidebar nav for AdminShell — same grouping/order as
@@ -2620,6 +2622,219 @@ export const AdminPage: React.FC = () => {
     'credit-notes': 'GST Credit Notes',
     'homepage-media': 'Homepage Media CMS'
   };
+
+  // Shared between the Browse-by-Style catalog view and the empty state of
+  // Create-Brand-New-Product's own page — same patterns, same variant rows,
+  // same Make Live / Edit / Unlist / Relist actions either way.
+  const renderPatternBrowserBody = () => (
+    <>
+                    {patternBrowserLoading && (
+                      <p className="text-xs text-stone-400">Loading patterns from the ERP…</p>
+                    )}
+                    {patternBrowserError && (
+                      <p className="text-xs text-red-500">{patternBrowserError}</p>
+                    )}
+                    {!patternBrowserLoading && !patternBrowserError && patternBrowserList && (
+                      selectedBrowsePattern ? (
+                        <div className="space-y-4">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBrowsePattern(null)}
+                            className="text-[10px] font-bold uppercase tracking-wider text-stone-400 hover:text-[#B08D57] flex items-center gap-1"
+                          >
+                            <ChevronLeft className="w-3 h-3" /> All Patterns
+                          </button>
+                          <div>
+                            <h4 className="font-serif text-base font-bold text-[#2A211C]">
+                              {selectedBrowsePattern.styleNumber} — {selectedBrowsePattern.productName}
+                            </h4>
+                            <p className="text-[10px] text-stone-400 mt-0.5">
+                              Every Fabric Color / Print variant the ERP knows for this pattern. Make a not-live one
+                              live, or unlist/relist/edit one that already is — new variants only ever come from the
+                              ERP's own Create Barcode SKU page.
+                            </p>
+                          </div>
+                          {(() => {
+                            // One pass over the ERP's variants, each paired
+                            // with its live Firestore product (if any).
+                            const withMatch = selectedBrowsePattern.variants.map((variant, vIdx) => ({
+                              variant,
+                              vIdx,
+                              match: liveProductByVariantKey.get(
+                                productVariantKey(selectedBrowsePattern.styleNumber, variant.fabricColor || '', variant.noPrints ? '' : (variant.printName || ''), variant.noPrints)
+                              )
+                            }));
+                            const isRowLive = (m: Product | undefined): m is Product => !!m && m.status !== 'archived' && m.status !== 'draft';
+
+                            // Every live print of this style, in the admin's
+                            // chosen display order — the same sort
+                            // productGrouping.ts applies on the storefront
+                            // (shop grid representative, Print selector), so
+                            // the Up/Down buttons below move a print exactly
+                            // where the customer will see it.
+                            const liveSiblingsSorted = withMatch
+                              .filter((x) => isRowLive(x.match))
+                              .sort((a, b) => ((a.match as Product).variantSortOrder ?? a.vIdx) - ((b.match as Product).variantSortOrder ?? b.vIdx) || a.vIdx - b.vIdx)
+                              .map(x => x.match as Product);
+
+                            // Live rows first (in that reorderable
+                            // sequence), then not-yet-live/draft/archived
+                            // ones after, in their original ERP order.
+                            const orderedRows = [
+                              ...liveSiblingsSorted.map(p => withMatch.find(x => x.match?.id === p.id)!),
+                              ...withMatch.filter((x) => !isRowLive(x.match))
+                            ];
+
+                            return (
+                          <div className="space-y-2">
+                            {orderedRows.map(({ variant, vIdx, match }) => {
+                              const label = `${variant.fabricColor ? `${variant.fabricColor} — ` : ''}${variant.noPrints ? 'Solid' : (variant.printName || 'Untitled print')}`;
+                              const isLive = isRowLive(match);
+                              const isArchived = !!match && match.status === 'archived';
+                              const isDraft = !!match && match.status === 'draft';
+                              const liveIdx = isLive ? liveSiblingsSorted.findIndex(p => p.id === match.id) : -1;
+                              return (
+                                <div key={vIdx} className="flex items-center justify-between gap-3 border border-stone-200 rounded-lg px-3 py-2.5 bg-white">
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold text-stone-800 truncate">{label}</p>
+                                    <p className="text-[10px] text-stone-400">
+                                      {variant.sizes.map(s => s.size).join(', ')} · <span className="font-mono">{variant.baseSku}</span>
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {isLive && liveSiblingsSorted.length > 1 && (
+                                      <div className="flex items-center gap-0.5 mr-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleReorderPrintVariant(liveSiblingsSorted, match!.id, 'up')}
+                                          disabled={liveIdx <= 0}
+                                          title="Move this print earlier"
+                                          className="p-1 rounded hover:bg-stone-100 text-stone-500 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                                        >
+                                          <ArrowUp className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleReorderPrintVariant(liveSiblingsSorted, match!.id, 'down')}
+                                          disabled={liveIdx === -1 || liveIdx >= liveSiblingsSorted.length - 1}
+                                          title="Move this print later"
+                                          className="p-1 rounded hover:bg-stone-100 text-stone-500 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                                        >
+                                          <ArrowDown className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    )}
+                                    <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                      isLive ? 'bg-green-100 text-green-800' : isDraft ? 'bg-amber-100 text-amber-700' : 'bg-stone-100 text-stone-500'
+                                    }`}>
+                                      {isLive ? `Live #${liveIdx + 1}` : isDraft ? 'Draft' : isArchived ? 'Unlisted' : 'Not Live'}
+                                    </span>
+                                    {!match && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          applyPickedVariant(selectedBrowsePattern, variant);
+                                          setShowProductForm(true);
+                                          navigate('/admin/products/new');
+                                        }}
+                                        className="px-2.5 py-1 rounded bg-[#2A211C] text-white text-[10px] font-bold uppercase tracking-wide hover:bg-[#B08D57] transition-colors"
+                                      >
+                                        Make Live
+                                      </button>
+                                    )}
+                                    {match && (
+                                      <button
+                                        type="button"
+                                        onClick={() => navigate(`/admin/products/${match.id}/edit`)}
+                                        className="px-2.5 py-1 rounded bg-stone-100 text-stone-700 text-[10px] font-bold uppercase tracking-wide hover:bg-stone-200 transition-colors"
+                                      >
+                                        Edit
+                                      </button>
+                                    )}
+                                    {isLive && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetProductLiveStatus(match!, 'archived')}
+                                        className="px-2.5 py-1 rounded bg-amber-50 text-amber-700 text-[10px] font-bold uppercase tracking-wide hover:bg-amber-100 transition-colors"
+                                      >
+                                        Unlist
+                                      </button>
+                                    )}
+                                    {isArchived && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetProductLiveStatus(match!, 'published')}
+                                        className="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-wide hover:bg-emerald-100 transition-colors"
+                                      >
+                                        Relist
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                            );
+                          })()}
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          <div className="relative md:w-1/2">
+                            <Search className="absolute left-3 top-2.5 w-4 h-4 text-stone-400" />
+                            <input
+                              type="text"
+                              value={patternBrowserFilter}
+                              onChange={(e) => setPatternBrowserFilter(e.target.value)}
+                              placeholder="Filter by Pattern/Style Number or name…"
+                              className="w-full pl-9 pr-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white font-medium text-stone-800"
+                            />
+                          </div>
+                          {patternBrowserList.length === 0 ? (
+                            <p className="text-xs text-stone-400">
+                              No patterns found in the ERP for this brand yet — create one from the ERP's Inventory →
+                              Create Barcode SKU page first.
+                            </p>
+                          ) : (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                              {patternBrowserList
+                                .filter(p => {
+                                  const term = patternBrowserFilter.trim().toLowerCase();
+                                  if (!term) return true;
+                                  return p.styleNumber.toLowerCase().includes(term)
+                                    || p.productName.toLowerCase().includes(term)
+                                    || p.displayName.toLowerCase().includes(term);
+                                })
+                                .map(pattern => {
+                                  const liveCount = pattern.variants.filter(v => {
+                                    const m = liveProductByVariantKey.get(
+                                      productVariantKey(pattern.styleNumber, v.fabricColor || '', v.noPrints ? '' : (v.printName || ''), v.noPrints)
+                                    );
+                                    return !!m && m.status !== 'archived' && m.status !== 'draft';
+                                  }).length;
+                                  return (
+                                    <button
+                                      key={pattern.styleNumber}
+                                      type="button"
+                                      onClick={() => setSelectedBrowsePattern(pattern)}
+                                      className="text-left border border-stone-200 rounded-lg p-3 bg-white hover:border-[#B08D57] hover:shadow-sm transition-all space-y-1"
+                                    >
+                                      <p className="text-[10px] font-mono font-bold text-stone-400">{pattern.styleNumber}</p>
+                                      <p className="text-xs font-bold text-stone-800 truncate">{pattern.displayName || pattern.productName}</p>
+                                      <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                        liveCount === 0 ? 'bg-stone-100 text-stone-500' : liveCount === pattern.variants.length ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-700'
+                                      }`}>
+                                        {liveCount}/{pattern.variants.length} live
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    )}
+    </>
+  );
 
   return (
     <div className={!isLoggedIn ? 'max-w-7xl mx-auto px-4 sm:px-6 py-6' : ''} id="admin-root-container">
@@ -3018,6 +3233,37 @@ export const AdminPage: React.FC = () => {
           {/* PRODUCT CATALOG & MANAGER VIEW */}
           {activeTab === 'products' && (
             <div className="space-y-6 animate-fade-in">
+              {/* VIEW TOGGLE — Product List (flat, searchable/sortable table)
+                  vs. Browse by Style (the ERP Pattern Browser — how a new
+                  print/color actually goes live, and the fastest way to see
+                  how many styles exist and which of their prints are live). */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProductCatalogView('list')}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    productCatalogView === 'list' ? 'bg-[#2A211C] text-white' : 'bg-white border border-stone-200 text-stone-500 hover:border-[#B08D57]/50'
+                  }`}
+                >
+                  Product List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProductCatalogView('styles')}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    productCatalogView === 'styles' ? 'bg-[#2A211C] text-white' : 'bg-white border border-stone-200 text-stone-500 hover:border-[#B08D57]/50'
+                  }`}
+                >
+                  Browse by Style
+                </button>
+              </div>
+
+              {productCatalogView === 'styles' ? (
+                <div className="bg-white rounded-xl border border-[#E5D2BC]/20 shadow-sm p-6">
+                  {renderPatternBrowserBody()}
+                </div>
+              ) : (
+              <>
               <div className="bg-white p-4 rounded-xl border border-[#E5D2BC]/20 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                 {/* Search Input */}
                 <div className="relative md:w-1/3 font-sans text-xs">
@@ -3031,7 +3277,7 @@ export const AdminPage: React.FC = () => {
                   />
                 </div>
 
-                {/* Category filters & Add Product Button */}
+                {/* Category/Sort filters & actions */}
                 <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 w-full md:w-auto">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold tracking-wider uppercase text-stone-400 font-sans">Category:</span>
@@ -3050,6 +3296,22 @@ export const AdminPage: React.FC = () => {
                     </select>
                   </div>
 
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold tracking-wider uppercase text-stone-400 font-sans">Sort by:</span>
+                    <select
+                      value={productSort}
+                      onChange={(e) => setProductSort(e.target.value as typeof productSort)}
+                      className="px-3 py-2 rounded-lg bg-stone-100 text-xs text-[#2A211C] font-bold uppercase border-none focus:ring-1 focus:ring-[#B08D57]"
+                    >
+                      <option value="newest">Posted Date (Newest)</option>
+                      <option value="oldest">Posted Date (Oldest)</option>
+                      <option value="styleNumber">Style Number</option>
+                      <option value="name">Name (A-Z)</option>
+                      <option value="priceLow">Price (Low to High)</option>
+                      <option value="priceHigh">Price (High to Low)</option>
+                    </select>
+                  </div>
+
                   <button
                     onClick={() => handleSyncPricesFromErp(false)}
                     disabled={syncingPrices}
@@ -3058,24 +3320,6 @@ export const AdminPage: React.FC = () => {
                   >
                     <RefreshCw className={`w-4 h-4 ${syncingPrices ? 'animate-spin' : ''}`} />
                     <span>{syncingPrices ? 'Syncing…' : 'Sync Prices from ERP'}</span>
-                  </button>
-
-                  <button
-                    onClick={handleBackfillProductTypes}
-                    disabled={backfillingProductTypes}
-                    title="Fix older products that are missing the Product Type field, so they appear on their own category page"
-                    className="bg-white border border-[#B08D57]/40 hover:bg-[#B08D57]/5 text-[#B08D57] py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${backfillingProductTypes ? 'animate-spin' : ''}`} />
-                    <span>{backfillingProductTypes ? 'Fixing…' : 'Fix Missing Categories'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => navigate('/admin/products/new')}
-                    className="bg-[#B08D57] hover:bg-[#a04e2e] text-white py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add New Product</span>
                   </button>
                 </div>
               </div>
@@ -3089,6 +3333,7 @@ export const AdminPage: React.FC = () => {
                         <th className="p-4 w-16">Preview</th>
                         <th className="p-4">Product details</th>
                         <th className="p-4">SKU Code</th>
+                        <th className="p-4">Style No.</th>
                         <th className="p-4">Category</th>
                         <th className="p-4">Price (INR)</th>
                         <th className="p-4">Sizes & Stock</th>
@@ -3099,7 +3344,7 @@ export const AdminPage: React.FC = () => {
                     <tbody className="divide-y divide-stone-100 text-[#2A211C]">
                       {filteredProducts.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="p-12 text-center text-stone-400 space-y-2">
+                          <td colSpan={9} className="p-12 text-center text-stone-400 space-y-2">
                             <Package className="w-8 h-8 mx-auto text-stone-300" />
                             <p className="font-medium text-xs">No products found in Firestore catalog</p>
                             <button
@@ -3129,6 +3374,9 @@ export const AdminPage: React.FC = () => {
                             </td>
                             <td className="p-4 font-mono text-stone-600 font-medium">
                               {product.sku || 'N/A'}
+                            </td>
+                            <td className="p-4 font-mono text-stone-600 font-medium">
+                              {product.styleNumber || '—'}
                             </td>
                             <td className="p-4">
                               <span className="bg-stone-100 text-stone-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
@@ -3220,6 +3468,8 @@ export const AdminPage: React.FC = () => {
                   </table>
                 </div>
               </div>
+              </>
+              )}
             </div>
           )}
           </div>
@@ -3265,207 +3515,7 @@ export const AdminPage: React.FC = () => {
                     build here beyond browsing/picking one. */}
                 {(!editingProduct && !isPatternLocked) ? (
                   <div className="p-6 space-y-4">
-                    {patternBrowserLoading && (
-                      <p className="text-xs text-stone-400">Loading patterns from the ERP…</p>
-                    )}
-                    {patternBrowserError && (
-                      <p className="text-xs text-red-500">{patternBrowserError}</p>
-                    )}
-                    {!patternBrowserLoading && !patternBrowserError && patternBrowserList && (
-                      selectedBrowsePattern ? (
-                        <div className="space-y-4">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBrowsePattern(null)}
-                            className="text-[10px] font-bold uppercase tracking-wider text-stone-400 hover:text-[#B08D57] flex items-center gap-1"
-                          >
-                            <ChevronLeft className="w-3 h-3" /> All Patterns
-                          </button>
-                          <div>
-                            <h4 className="font-serif text-base font-bold text-[#2A211C]">
-                              {selectedBrowsePattern.styleNumber} — {selectedBrowsePattern.productName}
-                            </h4>
-                            <p className="text-[10px] text-stone-400 mt-0.5">
-                              Every Fabric Color / Print variant the ERP knows for this pattern. Make a not-live one
-                              live, or unlist/relist/edit one that already is — new variants only ever come from the
-                              ERP's own Create Barcode SKU page.
-                            </p>
-                          </div>
-                          {(() => {
-                            // One pass over the ERP's variants, each paired
-                            // with its live Firestore product (if any).
-                            const withMatch = selectedBrowsePattern.variants.map((variant, vIdx) => ({
-                              variant,
-                              vIdx,
-                              match: liveProductByVariantKey.get(
-                                productVariantKey(selectedBrowsePattern.styleNumber, variant.fabricColor || '', variant.noPrints ? '' : (variant.printName || ''), variant.noPrints)
-                              )
-                            }));
-                            const isRowLive = (m: Product | undefined): m is Product => !!m && m.status !== 'archived' && m.status !== 'draft';
-
-                            // Every live print of this style, in the admin's
-                            // chosen display order — the same sort
-                            // productGrouping.ts applies on the storefront
-                            // (shop grid representative, Print selector), so
-                            // the Up/Down buttons below move a print exactly
-                            // where the customer will see it.
-                            const liveSiblingsSorted = withMatch
-                              .filter((x) => isRowLive(x.match))
-                              .sort((a, b) => ((a.match as Product).variantSortOrder ?? a.vIdx) - ((b.match as Product).variantSortOrder ?? b.vIdx) || a.vIdx - b.vIdx)
-                              .map(x => x.match as Product);
-
-                            // Live rows first (in that reorderable
-                            // sequence), then not-yet-live/draft/archived
-                            // ones after, in their original ERP order.
-                            const orderedRows = [
-                              ...liveSiblingsSorted.map(p => withMatch.find(x => x.match?.id === p.id)!),
-                              ...withMatch.filter((x) => !isRowLive(x.match))
-                            ];
-
-                            return (
-                          <div className="space-y-2">
-                            {orderedRows.map(({ variant, vIdx, match }) => {
-                              const label = `${variant.fabricColor ? `${variant.fabricColor} — ` : ''}${variant.noPrints ? 'Solid' : (variant.printName || 'Untitled print')}`;
-                              const isLive = isRowLive(match);
-                              const isArchived = !!match && match.status === 'archived';
-                              const isDraft = !!match && match.status === 'draft';
-                              const liveIdx = isLive ? liveSiblingsSorted.findIndex(p => p.id === match.id) : -1;
-                              return (
-                                <div key={vIdx} className="flex items-center justify-between gap-3 border border-stone-200 rounded-lg px-3 py-2.5 bg-white">
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-bold text-stone-800 truncate">{label}</p>
-                                    <p className="text-[10px] text-stone-400">
-                                      {variant.sizes.map(s => s.size).join(', ')} · <span className="font-mono">{variant.baseSku}</span>
-                                    </p>
-                                  </div>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    {isLive && liveSiblingsSorted.length > 1 && (
-                                      <div className="flex items-center gap-0.5 mr-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => handleReorderPrintVariant(liveSiblingsSorted, match!.id, 'up')}
-                                          disabled={liveIdx <= 0}
-                                          title="Move this print earlier"
-                                          className="p-1 rounded hover:bg-stone-100 text-stone-500 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
-                                        >
-                                          <ArrowUp className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleReorderPrintVariant(liveSiblingsSorted, match!.id, 'down')}
-                                          disabled={liveIdx === -1 || liveIdx >= liveSiblingsSorted.length - 1}
-                                          title="Move this print later"
-                                          className="p-1 rounded hover:bg-stone-100 text-stone-500 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
-                                        >
-                                          <ArrowDown className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    )}
-                                    <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
-                                      isLive ? 'bg-green-100 text-green-800' : isDraft ? 'bg-amber-100 text-amber-700' : 'bg-stone-100 text-stone-500'
-                                    }`}>
-                                      {isLive ? `Live #${liveIdx + 1}` : isDraft ? 'Draft' : isArchived ? 'Unlisted' : 'Not Live'}
-                                    </span>
-                                    {!match && (
-                                      <button
-                                        type="button"
-                                        onClick={() => applyPickedVariant(selectedBrowsePattern, variant)}
-                                        className="px-2.5 py-1 rounded bg-[#2A211C] text-white text-[10px] font-bold uppercase tracking-wide hover:bg-[#B08D57] transition-colors"
-                                      >
-                                        Make Live
-                                      </button>
-                                    )}
-                                    {match && (
-                                      <button
-                                        type="button"
-                                        onClick={() => navigate(`/admin/products/${match.id}/edit`)}
-                                        className="px-2.5 py-1 rounded bg-stone-100 text-stone-700 text-[10px] font-bold uppercase tracking-wide hover:bg-stone-200 transition-colors"
-                                      >
-                                        Edit
-                                      </button>
-                                    )}
-                                    {isLive && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSetProductLiveStatus(match!, 'archived')}
-                                        className="px-2.5 py-1 rounded bg-amber-50 text-amber-700 text-[10px] font-bold uppercase tracking-wide hover:bg-amber-100 transition-colors"
-                                      >
-                                        Unlist
-                                      </button>
-                                    )}
-                                    {isArchived && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSetProductLiveStatus(match!, 'published')}
-                                        className="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-wide hover:bg-emerald-100 transition-colors"
-                                      >
-                                        Relist
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                            );
-                          })()}
-                        </div>
-                      ) : (
-                        <div className="space-y-4">
-                          <div className="relative md:w-1/2">
-                            <Search className="absolute left-3 top-2.5 w-4 h-4 text-stone-400" />
-                            <input
-                              type="text"
-                              value={patternBrowserFilter}
-                              onChange={(e) => setPatternBrowserFilter(e.target.value)}
-                              placeholder="Filter by Pattern/Style Number or name…"
-                              className="w-full pl-9 pr-3 py-2 border border-stone-200 rounded focus:outline-none focus:border-[#B08D57] bg-white font-medium text-stone-800"
-                            />
-                          </div>
-                          {patternBrowserList.length === 0 ? (
-                            <p className="text-xs text-stone-400">
-                              No patterns found in the ERP for this brand yet — create one from the ERP's Inventory →
-                              Create Barcode SKU page first.
-                            </p>
-                          ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                              {patternBrowserList
-                                .filter(p => {
-                                  const term = patternBrowserFilter.trim().toLowerCase();
-                                  if (!term) return true;
-                                  return p.styleNumber.toLowerCase().includes(term)
-                                    || p.productName.toLowerCase().includes(term)
-                                    || p.displayName.toLowerCase().includes(term);
-                                })
-                                .map(pattern => {
-                                  const liveCount = pattern.variants.filter(v => {
-                                    const m = liveProductByVariantKey.get(
-                                      productVariantKey(pattern.styleNumber, v.fabricColor || '', v.noPrints ? '' : (v.printName || ''), v.noPrints)
-                                    );
-                                    return !!m && m.status !== 'archived' && m.status !== 'draft';
-                                  }).length;
-                                  return (
-                                    <button
-                                      key={pattern.styleNumber}
-                                      type="button"
-                                      onClick={() => setSelectedBrowsePattern(pattern)}
-                                      className="text-left border border-stone-200 rounded-lg p-3 bg-white hover:border-[#B08D57] hover:shadow-sm transition-all space-y-1"
-                                    >
-                                      <p className="text-[10px] font-mono font-bold text-stone-400">{pattern.styleNumber}</p>
-                                      <p className="text-xs font-bold text-stone-800 truncate">{pattern.displayName || pattern.productName}</p>
-                                      <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                                        liveCount === 0 ? 'bg-stone-100 text-stone-500' : liveCount === pattern.variants.length ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-700'
-                                      }`}>
-                                        {liveCount}/{pattern.variants.length} live
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    )}
+                    {renderPatternBrowserBody()}
                   </div>
                 ) : (
                 <form onSubmit={uploadAndSaveProduct} className="p-6 space-y-6 flex-1 text-xs text-stone-700">
