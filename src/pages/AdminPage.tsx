@@ -64,6 +64,7 @@ import { CategoryMasterAdminTab } from '../components/admin/CategoryMasterAdminT
 import { SimpleMasterListTab } from '../components/admin/SimpleMasterListTab';
 import { ImageCropModal } from '../components/admin/ImageCropModal';
 import { RewardsPolicySettings } from '../components/admin/RewardsPolicySettings';
+import { BoxdWebhookSettings } from '../components/admin/BoxdWebhookSettings';
 import { AdminCreditNotesTab } from '../components/admin/AdminCreditNotesTab';
 import {
   CANONICAL_COLLECTIONS,
@@ -199,7 +200,7 @@ export const AdminPage: React.FC = () => {
   const [forgotStatus, setForgotStatus] = useState<'idle' | 'sending' | 'success'>('idle');
 
   // Tab state
-  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'returns' | 'enquiries' | 'promotions' | 'customers' | 'communications' | 'identity' | 'tax-master' | 'category-master' | 'material-type-master' | 'fit-profile-master' | 'rewards-policy' | 'credit-notes' | 'homepage-media'>(
+  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'returns' | 'enquiries' | 'promotions' | 'customers' | 'communications' | 'identity' | 'tax-master' | 'category-master' | 'material-type-master' | 'fit-profile-master' | 'rewards-policy' | 'boxd-webhook' | 'credit-notes' | 'homepage-media'>(
     (location.state as { tab?: string } | null)?.tab as any || 'orders'
   );
 
@@ -2677,7 +2678,8 @@ export const AdminPage: React.FC = () => {
     {
       title: 'Settings',
       items: [
-        { key: 'rewards-policy', label: 'Sa and Sha Rewards Settings', icon: Award }
+        { key: 'rewards-policy', label: 'Sa and Sha Rewards Settings', icon: Award },
+        { key: 'boxd-webhook', label: 'Boxd Logistics Webhook', icon: Truck }
       ]
     }
   ];
@@ -2696,6 +2698,7 @@ export const AdminPage: React.FC = () => {
     'material-type-master': 'Material Type Master',
     'fit-profile-master': 'Fit Profile Master',
     'rewards-policy': 'Sa and Sha Rewards Settings',
+    'boxd-webhook': 'Boxd Logistics Webhook',
     'credit-notes': 'GST Credit Notes',
     'homepage-media': 'Homepage Media CMS'
   };
@@ -3146,6 +3149,10 @@ export const AdminPage: React.FC = () => {
 
           {activeTab === 'rewards-policy' && (
             <RewardsPolicySettings adminToken={adminToken} />
+          )}
+
+          {activeTab === 'boxd-webhook' && (
+            <BoxdWebhookSettings adminToken={adminToken} />
           )}
 
           {activeTab === 'credit-notes' && (

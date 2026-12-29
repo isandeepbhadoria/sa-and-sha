@@ -141,6 +141,7 @@ import {
   boxdShipOrder,
   boxdCancelUnshippedOrder,
   boxdCancelShipment,
+  boxdCreateWebhook,
   boxdWarehousePincode,
   BoxdApiError
 } from "./src/server/boxdlogisticsClient";
@@ -8126,6 +8127,38 @@ async function startServer() {
       }
       console.error("Error in POST /api/admin/orders/:id/boxd/cancel:", err);
       return res.status(500).json({ success: false, error: "Failed to cancel the Boxd shipment." });
+    }
+  });
+
+  // POST /api/admin/boxd/register-webhook - One-time setup action (see the
+  // admin Settings panel) that registers this exact domain's
+  // /api/webhooks/boxd endpoint with Boxd for near-real-time tracking_update
+  // pushes, authenticated with BOXD_WEBHOOK_SECRET. Not meant to be called
+  // repeatedly — Boxd has no documented list/delete endpoint, and caps
+  // webhooks at 5/account, so re-running this just adds duplicate entries.
+  app.post("/api/admin/boxd/register-webhook", async (req, res) => {
+    const adminAuth = await verifyAdminRequest(req);
+    if (!adminAuth.authorized) {
+      return res.status(401).json({ success: false, error: adminAuth.error || "Unauthorized admin access." });
+    }
+
+    try {
+      const webhookSecret = process.env.BOXD_WEBHOOK_SECRET;
+      if (!webhookSecret || !webhookSecret.trim()) {
+        return res.status(400).json({ success: false, error: "BOXD_WEBHOOK_SECRET is not configured on this server." });
+      }
+
+      const webhookUrl = `${req.protocol}://${req.get("host")}/api/webhooks/boxd`;
+      const result = await boxdCreateWebhook({ webhookUrl, webhookToken: webhookSecret.trim() });
+
+      return res.json({ success: true, webhookUrl, result });
+    } catch (err: any) {
+      if (err instanceof BoxdApiError) {
+        console.error("Boxd webhook registration failed:", err.message, err.raw);
+        return res.status(502).json({ success: false, error: `Boxd: ${err.message}` });
+      }
+      console.error("Error in POST /api/admin/boxd/register-webhook:", err);
+      return res.status(500).json({ success: false, error: "Failed to register the Boxd webhook." });
     }
   });
 

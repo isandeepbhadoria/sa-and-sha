@@ -362,3 +362,25 @@ export async function boxdDownloadLabelUrl(orderIds: number[]): Promise<string> 
   if (!result?.download_url) throw new BoxdApiError('Boxd did not return a label download URL.', undefined, result);
   return result.download_url;
 }
+
+// --- Create Webhook (seller/v1/webhook/create/) ---
+//
+// Registers our /api/webhooks/boxd endpoint for near-real-time
+// tracking_update pushes. Boxd caps this at 5 webhooks/account and auto-
+// disables one after 3 days of no events — there's no documented
+// list/delete endpoint in the Postman collection, so this is meant to be
+// triggered once per domain (see the admin Settings panel), not repeated.
+
+export async function boxdCreateWebhook(params: {
+  webhookUrl: string;
+  webhookToken: string;
+}): Promise<any> {
+  return boxdRequest('POST', '/seller/v1/webhook/create/', {
+    webhook_url: params.webhookUrl,
+    webhook_event: 'tracking_update',
+    webhook_auth_type: 'custom',
+    webhook_auth_token_type: 'Bearer',
+    webhook_token: params.webhookToken,
+    is_active: true
+  });
+}
