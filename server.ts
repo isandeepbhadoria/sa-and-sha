@@ -139,7 +139,6 @@ import {
 import {
   boxdGetRates,
   boxdShipOrder,
-  boxdTrackByAwb,
   boxdCancelUnshippedOrder,
   boxdCancelShipment,
   boxdWarehousePincode,
