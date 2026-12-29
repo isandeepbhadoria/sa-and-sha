@@ -224,6 +224,11 @@ export async function boxdGetRates(params: {
   packageBreadthInCm: number;
   packageHeightInCm: number;
   packageWeightInGm: number;
+  // Required by Boxd whenever paymentMode is 'cod' (confirmed via a live
+  // 400: "cod_collectable_amount is required for COD and must be greater
+  // than 0" — the Postman collection's only rate-calculator example uses
+  // prepaid, so this requirement isn't documented anywhere).
+  codCollectableAmount?: number;
 }): Promise<BoxdRateOption[]> {
   const qs = new URLSearchParams({
     payment_mode: params.paymentMode,
@@ -234,6 +239,9 @@ export async function boxdGetRates(params: {
     package_height_in_cm: String(params.packageHeightInCm),
     package_weight_in_gm: String(params.packageWeightInGm)
   });
+  if (params.paymentMode === 'cod') {
+    qs.set('cod_collectable_amount', String(params.codCollectableAmount && params.codCollectableAmount > 0 ? params.codCollectableAmount : 1));
+  }
 
   const result = await boxdRequest<any[]>('GET', `/seller/v1/rate-calculator/?${qs.toString()}`);
   return (result || []).map((r) => ({

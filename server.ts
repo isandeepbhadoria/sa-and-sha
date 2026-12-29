@@ -8017,7 +8017,8 @@ async function startServer() {
         packageLengthInCm: lengthCm,
         packageBreadthInCm: breadthCm,
         packageHeightInCm: heightCm,
-        packageWeightInGm: weightGm
+        packageWeightInGm: weightGm,
+        codCollectableAmount: isCod ? Number(order.grand_total) || undefined : undefined
       });
 
       return res.json({ success: true, rates });
