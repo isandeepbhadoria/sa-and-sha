@@ -1619,6 +1619,13 @@ const FALLBACK_PRODUCT_TYPE_SLUGS = [
 
 let liveCategorySlugs: string[] = [...FALLBACK_PRODUCT_TYPE_SLUGS, ...CURATED_SHOP_SLUGS];
 
+// Level-0 (Collection) ids — backs the /shop/collection/:collectionId route
+// the same way liveCategorySlugs backs /shop/product/:productTypeId. Falls
+// back to the two hardcoded collection ids catalogTaxonomy.ts ships with
+// (see CANONICAL_COLLECTIONS) until the first successful refresh.
+const FALLBACK_COLLECTION_SLUGS = ["apparel", "accessories"];
+let liveCollectionSlugs: string[] = [...FALLBACK_COLLECTION_SLUGS];
+
 async function refreshLiveCategorySlugs(): Promise<void> {
   try {
     const nodes = await fetchAllCategoryNodes();
@@ -1627,6 +1634,12 @@ async function refreshLiveCategorySlugs(): Promise<void> {
       .map((n: any) => n.id);
     if (activeProductTypeIds.length > 0) {
       liveCategorySlugs = [...activeProductTypeIds, ...CURATED_SHOP_SLUGS];
+    }
+    const activeCollectionIds = nodes
+      .filter((n: any) => n.level === 0 && n.active !== false)
+      .map((n: any) => n.id);
+    if (activeCollectionIds.length > 0) {
+      liveCollectionSlugs = activeCollectionIds;
     }
     // If Category Master hasn't been seeded yet (empty collection), keep
     // whatever list is already cached rather than invalidating every
@@ -1798,6 +1811,22 @@ function isValidRoute(urlPath: string, activeProducts: any[] = []): boolean {
     if (root === "product") {
       const res = resolveProductRoute(slug, activeProducts);
       return res.type === "CANONICAL";
+    }
+  }
+
+  // Three/four-segment canonical taxonomy routes — /shop/product/:productTypeId,
+  // /shop/product/:productTypeId/:subTypeSlug, /shop/collection/:collectionId,
+  // /shop/collection/:collectionId/:productTypeId (see App.tsx's CollectionPage
+  // routes). Only the first identifying segment is validated; a wrong
+  // sub-type/product-type after it just renders an empty "no results" grid
+  // client-side instead of a hard 404, which is the safer failure mode here.
+  if ((parts.length === 3 || parts.length === 4) && parts[0].toLowerCase() === "shop") {
+    const section = parts[1].toLowerCase();
+    if (section === "product") {
+      return liveCategorySlugs.includes(parts[2].toLowerCase());
+    }
+    if (section === "collection") {
+      return liveCollectionSlugs.includes(parts[2].toLowerCase());
     }
   }
   
