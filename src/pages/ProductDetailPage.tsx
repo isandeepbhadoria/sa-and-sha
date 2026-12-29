@@ -118,6 +118,7 @@ export const ProductDetailPage: React.FC = () => {
   }, [product]);
   const [pincode, setPincode] = useState('');
   const [pincodeMessage, setPincodeMessage] = useState<{ text: string; success: boolean } | null>(null);
+  const [checkingPincode, setCheckingPincode] = useState(false);
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
   const [isStickyVisible, setIsStickyVisible] = useState(false);
 
@@ -201,29 +202,37 @@ export const ProductDetailPage: React.FC = () => {
     addToCart(product, selectedSize, quantity);
   };
 
-  const handlePincodeCheck = (e: React.FormEvent) => {
+  const handlePincodeCheck = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pincode.trim() || pincode.length < 6) {
       setPincodeMessage({ text: 'Please enter a valid 6-digit pincode.', success: false });
       return;
     }
 
-    // Custom deliveries check
-    if (pincode.startsWith('560')) {
-      setPincodeMessage({
-        text: '⚡ Express premium delivery available in major cities! (Order within 3 hrs)',
-        success: true
-      });
-    } else if (pincode.startsWith('110') || pincode.startsWith('400') || pincode.startsWith('600')) {
-      setPincodeMessage({
-        text: '🚀 Standard express delivery available: Delivers in 2-3 business days.',
-        success: true
-      });
-    } else {
-      setPincodeMessage({
-        text: '📦 Standard delivery available: Delivers in 4-6 business days.',
-        success: true
-      });
+    setCheckingPincode(true);
+    setPincodeMessage(null);
+    try {
+      const res = await fetch(`/api/shipping/pincode-check?pincode=${pincode}`);
+      const data = await res.json();
+
+      if (data && data.success && data.serviceable) {
+        const eta = data.estimatedDeliveryDate
+          ? new Date(data.estimatedDeliveryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+          : null;
+        setPincodeMessage({
+          text: `📦 Deliverable to this pincode${eta ? ` — estimated by ${eta}` : ''}.${data.codAvailable ? ' Cash on Delivery available.' : ''}`,
+          success: true
+        });
+      } else {
+        setPincodeMessage({
+          text: data?.errorMessage || "This pincode isn't currently serviceable.",
+          success: false
+        });
+      }
+    } catch {
+      setPincodeMessage({ text: 'Could not check delivery availability right now.', success: false });
+    } finally {
+      setCheckingPincode(false);
     }
   };
 
@@ -596,10 +605,11 @@ export const ProductDetailPage: React.FC = () => {
               />
               <button
                 type="submit"
-                className="bg-[#2A211C] hover:bg-[#B08D57] text-white px-4 py-2 rounded text-xs font-sans font-bold transition-colors uppercase"
+                disabled={checkingPincode}
+                className="bg-[#2A211C] hover:bg-[#B08D57] text-white px-4 py-2 rounded text-xs font-sans font-bold transition-colors uppercase disabled:opacity-50"
                 id="check-pincode-btn"
               >
-                Check
+                {checkingPincode ? 'Checking…' : 'Check'}
               </button>
             </form>
             {pincodeMessage && (

@@ -4592,6 +4592,17 @@ async function startServer() {
       const prepaidAvailable = prepaidRates.length > 0;
       const codAvailable = codRates.length > 0;
 
+      // Earliest estimated_delivery_date across every courier Boxd quoted,
+      // in either payment mode — used to show a real delivery estimate
+      // (instead of a hardcoded "4-6 business days") wherever this
+      // endpoint is called from, e.g. the product page's "Verify Delivery
+      // Speed" box.
+      const allEstimates = [...prepaidRates, ...codRates]
+        .map((r) => r.estimatedDeliveryDate)
+        .filter((d): d is string => Boolean(d))
+        .sort();
+      const estimatedDeliveryDate = allEstimates[0] || null;
+
       return res.json({
         success: true,
         pincode,
@@ -4600,6 +4611,7 @@ async function startServer() {
         state: null,
         codAvailable,
         prepaidAvailable,
+        estimatedDeliveryDate,
         errorMessage: prepaidAvailable || codAvailable ? null : "This pincode isn't currently serviceable."
       });
     } catch (err: any) {
@@ -4612,6 +4624,7 @@ async function startServer() {
           state: null,
           codAvailable: false,
           prepaidAvailable: false,
+          estimatedDeliveryDate: null,
           errorMessage: err.message
         });
       }
