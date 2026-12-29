@@ -5917,7 +5917,7 @@ export const AdminPage: React.FC = () => {
           {/* STATUS CHANGE & DISPATCH FORM MODAL */}
           {statusUpdateModal?.isOpen && (
             <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border border-[#E5D2BC]/30 relative font-sans space-y-5">
+              <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border border-[#E5D2BC]/30 relative font-sans space-y-5 max-h-[90vh] overflow-y-auto">
                 <button
                   onClick={() => setStatusUpdateModal(null)}
                   className="absolute right-4 top-4 p-1 rounded-full hover:bg-stone-100 text-stone-500 cursor-pointer"
