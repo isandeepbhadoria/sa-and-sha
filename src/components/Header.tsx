@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useShop } from '../context/ShopContext';
-import { products } from '../data';
 import { Product } from '../types';
 import { Menu, Search, Heart, ShoppingBag, X, ChevronDown, ArrowRight, Sparkles, User } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -19,7 +18,7 @@ const promoMessages = [
 ];
 
 export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
-  const { cartCount, wishlistCount } = useShop();
+  const { cartCount, wishlistCount, products } = useShop();
   const navigate = useNavigate();
   const [promoIndex, setPromoIndex] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -72,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
         p.subCategory.toLowerCase().includes(query)
     ).slice(0, 5); // Limit live suggestions to 5
     setSearchResults(filtered);
-  }, [searchQuery]);
+  }, [searchQuery, products]);
 
   useEffect(() => {
     if (isSearchOpen && searchInputRef.current) {

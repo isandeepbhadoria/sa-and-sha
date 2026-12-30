@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { products } from '../data';
+import { useShop } from '../context/ShopContext';
 import {
   ArrowRight,
   Package,
@@ -58,6 +58,16 @@ export const HomePage: React.FC = () => {
   });
 
   const navigate = useNavigate();
+  // Reactive ShopContext products, not the raw ../data import — that
+  // module-level array only reflects the live Firestore catalog (deleted
+  // placeholders excluded) once ShopProvider's async refreshProducts() has
+  // resolved and mutated it in place. Reading it directly here, with no
+  // subscription to ShopContext's state, meant this page only ever showed
+  // the updated catalog if something else happened to force a re-render
+  // after that fetch finished — which on a slower connection (mobile data)
+  // could easily lose the race, leaving deleted placeholder products stuck
+  // on screen indefinitely even after a hard refresh.
+  const { products } = useShop();
   const bestsellers = products.filter(p => p.bestseller).slice(0, 12);
 
   // Category tile photos are admin-editable (Homepage Media CMS) — this just
@@ -89,7 +99,7 @@ export const HomePage: React.FC = () => {
         p => p.productType === tile.productTypeId && p.status !== 'archived' && p.status !== 'draft' && !p.isDecommissioned
       )
     }));
-  }, [categoryImageOverrides]);
+  }, [categoryImageOverrides, products]);
   const newArrivals = products.filter(p => p.newArrival).slice(0, 12);
   const clearanceSaleProducts = products.filter(p => p.clearanceSale).slice(0, 12);
 
