@@ -2505,6 +2505,46 @@ export const AdminPage: React.FC = () => {
     }
   };
 
+  // The 7 hardcoded "[Placeholder] ..." template products that ship in
+  // src/data.ts as scaffolding (ss-placeholder-top-001, etc.) — see the
+  // comment above their block in data.ts. Deleting one of these via
+  // handleDeleteProduct above writes its id to catalog_meta/
+  // decommissioned_static_products so refreshProducts() excludes it
+  // everywhere going forward. If that write never actually reached
+  // Firestore (e.g. it only hit this browser's local-only fallback path),
+  // this browser's own kora_deleted_products already hides the product
+  // from the catalog list below — so there's nothing left to click
+  // "Delete" on here, even though every other device/browser still shows
+  // it. This button exists for exactly that stuck state: it force-writes
+  // all 7 known ids centrally regardless of what the list currently shows,
+  // so it's safe to click even if some (or all) are already decommissioned.
+  const PLACEHOLDER_TEMPLATE_PRODUCT_IDS = [
+    'ss-placeholder-top-001',
+    'ss-placeholder-shirt-001',
+    'ss-placeholder-shorts-001',
+    'ss-placeholder-skirt-001',
+    'ss-placeholder-coord-001',
+    'ss-placeholder-jacket-001',
+    'ss-placeholder-bag-001'
+  ];
+  const handleCleanupPlaceholderTemplates = async () => {
+    if (!window.confirm('Permanently remove the 7 "[Placeholder]" template products (Top, Shirt, Shorts, Skirt, Co-Ord Set, Jacket, Bag) for every visitor on every device? This is safe to run even if some are already removed.')) {
+      return;
+    }
+    try {
+      await setDoc(
+        doc(db, 'catalog_meta', 'decommissioned_static_products'),
+        { ids: arrayUnion(...PLACEHOLDER_TEMPLATE_PRODUCT_IDS) },
+        { merge: true }
+      );
+      showToast('Placeholder template products removed for everyone.');
+      await refreshProducts();
+    } catch (err: any) {
+      console.error('Failed to centrally decommission placeholder templates:', err);
+      showToast(`Failed to remove placeholder templates: ${err?.message || 'Unknown error'}`);
+    }
+  };
+
   // Unlist (status -> 'archived') hides a live product from the storefront
   // without deleting its Firestore doc or touching the ERP — see every
   // storefront query's own status check (ShopContext, HomePage,
@@ -3392,6 +3432,14 @@ export const AdminPage: React.FC = () => {
 
                 {/* Category/Sort filters & actions */}
                 <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 w-full md:w-auto">
+                  <button
+                    type="button"
+                    onClick={handleCleanupPlaceholderTemplates}
+                    title='One-time repair: permanently removes the 7 "[Placeholder]" template products for every visitor, even if this browser already hides them locally.'
+                    className="text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-700 underline decoration-dotted"
+                  >
+                    Remove Placeholder Templates
+                  </button>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold tracking-wider uppercase text-stone-400 font-sans">Category:</span>
                     <select
