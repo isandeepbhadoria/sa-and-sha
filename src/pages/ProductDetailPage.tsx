@@ -14,14 +14,18 @@ import { isSizeOutOfStock, isProductSoldOut } from '../utils/stockHelpers';
 export const ProductDetailPage: React.FC = () => {
   const { slug, id } = useParams<{ slug?: string; id?: string }>();
   const navigate = useNavigate();
-  const { products, allProducts, isProductsLoaded, addToCart, toggleWishlist, isInWishlist, addToRecentlyViewed, recentlyViewed, showToast } = useShop();
+  const { products, isProductsLoaded, addToCart, toggleWishlist, isInWishlist, addToRecentlyViewed, recentlyViewed, showToast } = useShop();
 
+  // Deliberately looks up only in the customer-facing `products` list, never
+  // the unfiltered `allProducts` (which also includes draft/archived/
+  // decommissioned items, kept around only for Admin's own catalog view) —
+  // otherwise a deleted or unlisted product stays fully viewable and
+  // purchasable forever via its direct URL, even though every listing page
+  // (Home, Collection, Search) correctly hides it.
   const productIdentifier = slug || id;
   const product = products.find(p => p.slug === productIdentifier) ||
                   products.find(p => p.id === productIdentifier) ||
-                  products.find(p => Array.isArray(p.previousSlugs) && p.previousSlugs.includes(productIdentifier!)) ||
-                  allProducts.find(p => p.slug === productIdentifier) ||
-                  allProducts.find(p => p.id === productIdentifier);
+                  products.find(p => Array.isArray(p.previousSlugs) && p.previousSlugs.includes(productIdentifier!));
 
   const canonicalProductSlug = product?.slug || product?.id;
 
