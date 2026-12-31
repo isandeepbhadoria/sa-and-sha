@@ -2505,19 +2505,10 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  // The 7 hardcoded "[Placeholder] ..." template products that ship in
-  // src/data.ts as scaffolding (ss-placeholder-top-001, etc.) — see the
-  // comment above their block in data.ts. Deleting one of these via
-  // handleDeleteProduct above writes its id to catalog_meta/
-  // decommissioned_static_products so refreshProducts() excludes it
-  // everywhere going forward. If that write never actually reached
-  // Firestore (e.g. it only hit this browser's local-only fallback path),
-  // this browser's own kora_deleted_products already hides the product
-  // from the catalog list below — so there's nothing left to click
-  // "Delete" on here, even though every other device/browser still shows
-  // it. This button exists for exactly that stuck state: it force-writes
-  // all 7 known ids centrally regardless of what the list currently shows,
-  // so it's safe to click even if some (or all) are already decommissioned.
+  // Known hardcoded template products that ship in src/data.ts as
+  // scaffolding (the 7 "[Placeholder] ..." entries) — kept as a fallback
+  // in case this browser's own kora_deleted_products (below) was ever
+  // cleared. See the comment above their block in data.ts.
   const PLACEHOLDER_TEMPLATE_PRODUCT_IDS = [
     'ss-placeholder-top-001',
     'ss-placeholder-shirt-001',
@@ -2527,21 +2518,46 @@ export const AdminPage: React.FC = () => {
     'ss-placeholder-jacket-001',
     'ss-placeholder-bag-001'
   ];
+  // Deleting a product that was never actually written to Firestore (any
+  // hardcoded src/data.ts entry — a placeholder, or a real seed product
+  // like "Block Print Maxi Dress") makes deleteDoc() silently no-op, so
+  // handleDeleteProduct above also writes its id to catalog_meta/
+  // decommissioned_static_products so refreshProducts() excludes it
+  // everywhere going forward. If that write never actually reached
+  // Firestore (e.g. it only hit this browser's local-only fallback path —
+  // which is exactly what happened for every such product deleted before
+  // this repair tool existed), this browser's own kora_deleted_products
+  // already hides the product from the catalog list below — so there's
+  // nothing left to click "Delete" on here, even though every other
+  // device/browser still shows it. This button exists for exactly that
+  // stuck state: it reads every id this browser has ever locally marked
+  // deleted (which is precisely the record of every such stuck product,
+  // not just the 7 known placeholders) and force-writes all of them
+  // centrally, regardless of what the catalog list currently shows — so
+  // it's safe to click even if some (or all) are already decommissioned.
   const handleCleanupPlaceholderTemplates = async () => {
-    if (!window.confirm('Permanently remove the 7 "[Placeholder]" template products (Top, Shirt, Shorts, Skirt, Co-Ord Set, Jacket, Bag) for every visitor on every device? This is safe to run even if some are already removed.')) {
+    let locallyDeletedIds: string[] = [];
+    try {
+      const raw = localStorage.getItem('kora_deleted_products');
+      locallyDeletedIds = raw ? JSON.parse(raw) : [];
+    } catch {
+      locallyDeletedIds = [];
+    }
+    const idsToSync = Array.from(new Set([...PLACEHOLDER_TEMPLATE_PRODUCT_IDS, ...locallyDeletedIds]));
+    if (!window.confirm(`Permanently remove ${idsToSync.length} product(s) this browser has ever deleted locally (including the "[Placeholder]" templates) for every visitor on every device? This is safe to run even if some are already removed.`)) {
       return;
     }
     try {
       await setDoc(
         doc(db, 'catalog_meta', 'decommissioned_static_products'),
-        { ids: arrayUnion(...PLACEHOLDER_TEMPLATE_PRODUCT_IDS) },
+        { ids: arrayUnion(...idsToSync) },
         { merge: true }
       );
-      showToast('Placeholder template products removed for everyone.');
+      showToast('Removed for everyone.');
       await refreshProducts();
     } catch (err: any) {
-      console.error('Failed to centrally decommission placeholder templates:', err);
-      showToast(`Failed to remove placeholder templates: ${err?.message || 'Unknown error'}`);
+      console.error('Failed to centrally decommission template products:', err);
+      showToast(`Failed to remove: ${err?.message || 'Unknown error'}`);
     }
   };
 
@@ -3435,10 +3451,10 @@ export const AdminPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleCleanupPlaceholderTemplates}
-                    title='One-time repair: permanently removes the 7 "[Placeholder]" template products for every visitor, even if this browser already hides them locally.'
+                    title="One-time repair: permanently removes, for every visitor, every product this browser has ever deleted locally (including the stuck &quot;[Placeholder]&quot; templates) — even if this browser already hides them so they're not shown below to re-delete."
                     className="text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-700 underline decoration-dotted"
                   >
-                    Remove Placeholder Templates
+                    Sync Locally-Deleted Products
                   </button>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold tracking-wider uppercase text-stone-400 font-sans">Category:</span>
