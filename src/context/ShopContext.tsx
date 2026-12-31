@@ -41,18 +41,27 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshProducts = async () => {
     try {
+      // The full product catalog and the (much smaller) decommission list
+      // don't depend on each other, so fetch them in parallel — on a slow
+      // mobile connection this roughly halves how long a visitor sees the
+      // unfiltered static catalog (placeholders included) before it's
+      // replaced with the correctly filtered one.
+      const [productsResult, decommissionedResult] = await Promise.allSettled([
+        getDocs(collection(db, 'products')),
+        getDoc(doc(db, 'catalog_meta', 'decommissioned_static_products'))
+      ]);
+
       let fetched: Product[] = [];
-      try {
-        const querySnapshot = await getDocs(collection(db, 'products'));
-        querySnapshot.forEach((docSnap) => {
+      if (productsResult.status === 'fulfilled') {
+        productsResult.value.forEach((docSnap) => {
           const data = docSnap.data();
           fetched.push({
             id: docSnap.id,
             ...data
           } as Product);
         });
-      } catch (fbErr) {
-        console.warn('Failed to fetch products from Firebase (expected if offline or using static data):', fbErr);
+      } else {
+        console.warn('Failed to fetch products from Firebase (expected if offline or using static data):', productsResult.reason);
       }
 
       // 1. Load locally created/modified custom products
@@ -72,14 +81,13 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // instead of throwing, so nothing else here would ever learn that
       // product was "deleted" — this is what keeps it gone on reload, for
       // every visitor, not just the admin's own browser.
-      try {
-        const decommissionedSnap = await getDoc(doc(db, 'catalog_meta', 'decommissioned_static_products'));
-        const decommissionedIds: string[] = decommissionedSnap.exists() ? (decommissionedSnap.data().ids || []) : [];
+      if (decommissionedResult.status === 'fulfilled' && decommissionedResult.value.exists()) {
+        const decommissionedIds: string[] = decommissionedResult.value.data().ids || [];
         for (const id of decommissionedIds) {
           if (!deletedIds.includes(id)) deletedIds.push(id);
         }
-      } catch (metaErr) {
-        console.warn('Failed to fetch centrally-decommissioned product IDs:', metaErr);
+      } else if (decommissionedResult.status === 'rejected') {
+        console.warn('Failed to fetch centrally-decommissioned product IDs:', decommissionedResult.reason);
       }
 
       // 4. Merge products preferring: localCustom > fetched > static
