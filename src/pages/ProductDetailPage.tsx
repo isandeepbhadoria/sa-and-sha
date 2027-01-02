@@ -345,7 +345,7 @@ export const ProductDetailPage: React.FC = () => {
               </div>
             ) : (
               <div className="mt-2">
-                <span className="text-xs font-sans font-bold text-[#B08D57] uppercase tracking-wide">New Arrival — Be the first to review</span>
+                <span className="text-xs font-sans font-bold text-[#B08D57] uppercase tracking-wide">Be the first to review</span>
               </div>
             )}
           </div>

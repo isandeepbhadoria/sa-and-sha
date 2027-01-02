@@ -21,7 +21,8 @@ import {
   query,
   where,
   orderBy,
-  arrayUnion
+  arrayUnion,
+  writeBatch
 } from 'firebase/firestore';
 import { 
   getStorage, 
@@ -119,6 +120,7 @@ export {
   where,
   orderBy,
   arrayUnion,
+  writeBatch,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,

@@ -95,6 +95,7 @@ import {
   deleteDoc,
   doc,
   arrayUnion,
+  writeBatch,
   ref,
   uploadBytes,
   getDownloadURL,
@@ -2284,8 +2285,13 @@ export const AdminPage: React.FC = () => {
           jacketLength: (effectiveLegacyCategory === 'jackets' ? (formJacketLength || undefined) : undefined) as any,
           pattern: formPattern,
           images: entry.images,
-          rating: editingProduct ? editingProduct.rating : 4.5,
-          reviewCount: editingProduct ? editingProduct.reviewCount : 1,
+          // No real review system exists yet — seeding a fake 4.5/1 here
+          // (the old default) meant every new product launched with an
+          // identical, fabricated rating. Starting at 0/0 correctly falls
+          // into ProductDetailPage's existing "Be the first to review"
+          // state until real reviews exist.
+          rating: editingProduct ? editingProduct.rating : 0,
+          reviewCount: editingProduct ? editingProduct.reviewCount : 0,
           bestseller: formHomepageBadge === 'bestseller',
           newArrival: formHomepageBadge === 'new-arrival',
           clearanceSale: formHomepageBadge === 'clearance-sale',
@@ -2558,6 +2564,35 @@ export const AdminPage: React.FC = () => {
     } catch (err: any) {
       console.error('Failed to centrally decommission template products:', err);
       showToast(`Failed to remove: ${err?.message || 'Unknown error'}`);
+    }
+  };
+
+  // One-time cleanup for the old product-creation default that seeded every
+  // new product with a fabricated rating: 4.5, reviewCount: 1 (see the
+  // create-product payload below, now fixed to start at 0/0). Only touches
+  // products still holding that exact fabricated value, so a product with
+  // a genuine rating/review count from a real future review system is
+  // never touched.
+  const handleResetFakeRatings = async () => {
+    const affected = allProducts.filter(p => p.rating === 4.5 && p.reviewCount === 1);
+    if (affected.length === 0) {
+      showToast('No products have the fabricated 4.5★ / 1-review default — nothing to reset.');
+      return;
+    }
+    if (!window.confirm(`Reset the fabricated "4.5 stars, 1 review" default back to "no reviews yet" on ${affected.length} product(s)? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      const batch = writeBatch(db);
+      affected.forEach(p => {
+        batch.update(doc(db, 'products', p.id), { rating: 0, reviewCount: 0 });
+      });
+      await batch.commit();
+      showToast(`Reset ${affected.length} product(s) to "no reviews yet".`);
+      await refreshProducts();
+    } catch (err: any) {
+      console.error('Failed to reset fabricated product ratings:', err);
+      showToast(`Failed to reset ratings: ${err?.message || 'Unknown error'}`);
     }
   };
 
@@ -3455,6 +3490,14 @@ export const AdminPage: React.FC = () => {
                     className="text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-700 underline decoration-dotted"
                   >
                     Sync Locally-Deleted Products
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetFakeRatings}
+                    title='One-time repair: resets every product still showing the old fabricated "4.5 stars, 1 review" default back to "no reviews yet". Safe to run repeatedly — only touches products holding that exact value.'
+                    className="text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-700 underline decoration-dotted"
+                  >
+                    Reset Fake Ratings
                   </button>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold tracking-wider uppercase text-stone-400 font-sans">Category:</span>
