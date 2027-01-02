@@ -86,6 +86,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [heroCropState, setHeroCropState] = useState<{ slideIndex: number; imageSrc: string } | null>(null);
   const [categoryTileCropState, setCategoryTileCropState] = useState<{ categoryId: string; imageSrc: string } | null>(null);
+  const [instagramCropState, setInstagramCropState] = useState<{ itemId: string; imageSrc: string } | null>(null);
 
   const getToken = async (): Promise<string | null> => {
     if (getAdminAuthToken) {
@@ -450,6 +451,87 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
           existingIdx >= 0 ? prev.items.map((it, i) => (i === existingIdx ? newItem : it)) : [...prev.items, newItem];
         return { ...prev, items };
       });
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // BEST OF INSTAGRAM: PICK → VALIDATE MINIMUM RESOLUTION → CROP → UPLOAD
+  // ---------------------------------------------------------------------------
+
+  const handleInstagramFileSelect = (file: File, itemId: string) => {
+    setUploadErrors((prev) => ({ ...prev, [itemId]: "" }));
+
+    const maxBytes = 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      const err = `File exceeds 5MB limit. Your file is ${(file.size / (1024 * 1024)).toFixed(1)}MB.`;
+      setUploadErrors((prev) => ({ ...prev, [itemId]: err }));
+      notify("error", err);
+      return;
+    }
+
+    const allowedMimes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedMimes.includes(file.type)) {
+      const err = "Invalid image format. Only JPG, PNG, and WEBP are supported.";
+      setUploadErrors((prev) => ({ ...prev, [itemId]: err }));
+      notify("error", err);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+
+      if (width < INSTAGRAM_CANONICAL_WIDTH || height < INSTAGRAM_CANONICAL_HEIGHT) {
+        URL.revokeObjectURL(objectUrl);
+        const err = `Image resolution doesn't meet the requirement — it must be at least ${INSTAGRAM_CANONICAL_WIDTH} × ${INSTAGRAM_CANONICAL_HEIGHT}px. Your image is ${width} × ${height}px. Please upload a higher-resolution image.`;
+        setUploadErrors((prev) => ({ ...prev, [itemId]: err }));
+        notify("error", err);
+        return;
+      }
+
+      setInstagramCropState({ itemId, imageSrc: objectUrl });
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      const err = "Failed to load image for validation. File might be corrupted.";
+      setUploadErrors((prev) => ({ ...prev, [itemId]: err }));
+      notify("error", err);
+    };
+
+    img.src = objectUrl;
+  };
+
+  const handleInstagramCropCancel = () => {
+    if (instagramCropState) URL.revokeObjectURL(instagramCropState.imageSrc);
+    setInstagramCropState(null);
+  };
+
+  const handleInstagramCropConfirm = (croppedFile: File) => {
+    if (!instagramCropState) return;
+    const { itemId, imageSrc } = instagramCropState;
+    URL.revokeObjectURL(imageSrc);
+    setInstagramCropState(null);
+
+    handleFileUpload(croppedFile, "instagram", itemId, (newUrl, w, h, size, sPath) => {
+      setInstagramConfig((prev) => ({
+        ...prev,
+        items: prev.items.map((it) =>
+          it.id === itemId
+            ? {
+                ...it,
+                image: newUrl,
+                storagePath: sPath || it.storagePath,
+                width: w || INSTAGRAM_CANONICAL_WIDTH,
+                height: h || INSTAGRAM_CANONICAL_HEIGHT,
+                fileSize: size
+              }
+            : it
+        )
+      }));
     });
   };
 
@@ -1268,28 +1350,7 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
                           className="hidden"
                           onChange={(e) => {
                             if (e.target.files && e.target.files[0]) {
-                              handleFileUpload(
-                                e.target.files[0],
-                                "instagram",
-                                item.id,
-                                (newUrl, w, h, size, sPath) => {
-                                  setInstagramConfig((prev) => ({
-                                    ...prev,
-                                    items: prev.items.map((it, i) =>
-                                      i === index
-                                        ? {
-                                            ...it,
-                                            image: newUrl,
-                                            storagePath: sPath || it.storagePath,
-                                            width: w || 1080,
-                                            height: h || 1350,
-                                            fileSize: size
-                                          }
-                                        : it
-                                    )
-                                  }));
-                                }
-                              );
+                              handleInstagramFileSelect(e.target.files[0], item.id);
                             }
                           }}
                         />
@@ -1880,6 +1941,18 @@ export const HomepageMediaAdmin: React.FC<HomepageMediaAdminProps> = ({ getAdmin
           fileName="category-tile.webp"
           onCancel={handleCategoryTileCropCancel}
           onConfirm={handleCategoryTileCropConfirm}
+        />
+      )}
+
+      {instagramCropState && (
+        <HomepageImageCropModal
+          imageSrc={instagramCropState.imageSrc}
+          targetWidth={INSTAGRAM_CANONICAL_WIDTH}
+          targetHeight={INSTAGRAM_CANONICAL_HEIGHT}
+          title="Crop Instagram Image"
+          fileName="instagram-post.webp"
+          onCancel={handleInstagramCropCancel}
+          onConfirm={handleInstagramCropConfirm}
         />
       )}
     </div>
