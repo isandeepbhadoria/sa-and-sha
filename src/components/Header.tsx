@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useShop } from '../context/ShopContext';
 import { Product } from '../types';
-import { Menu, Search, Heart, ShoppingBag, X, ChevronDown, ArrowRight, Sparkles, User } from 'lucide-react';
+import { Menu, Search, Heart, ShoppingBag, X, ChevronDown, ArrowRight, Sparkles, User, Calendar } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SaAndShaLogo } from './SaAndShaLogo';
 
@@ -445,6 +445,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
               <span>End of Season Sale</span>
               <span className="bg-[#9C3B3B] text-white px-1.5 py-0.5 rounded-[3px] text-[8px] font-sans font-bold leading-none tracking-normal">SALE</span>
             </NavLink>
+
+            {/* Book Appointment link */}
+            <NavLink
+              to="/book-appointment"
+              className={({ isActive }) =>
+                `font-sans font-semibold text-[11px] lg:text-xs tracking-[0.2em] uppercase pb-1 border-b transition-colors flex items-center gap-1.5 ${
+                  isActive ? 'text-[#B08D57] border-[#B08D57]' : 'text-[#2A211C] hover:text-[#B08D57] border-transparent'
+                }`
+              }
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Book Appointment</span>
+            </NavLink>
           </nav>
 
           {/* Right Area: Search, Wishlist, Cart Icons */}
@@ -870,6 +883,16 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                 >
                   <span>End of Season Sale</span>
                   <span className="bg-[#9C3B3B] text-white px-2 py-0.5 rounded text-[9px] font-sans font-bold leading-none tracking-normal">SALE</span>
+                </Link>
+
+                {/* Book Appointment */}
+                <Link
+                  to="/book-appointment"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 py-2.5 border-b border-[#E5D2BC]/20 hover:text-[#B08D57]"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Book Appointment</span>
                 </Link>
 
                 {/* Wishlist */}

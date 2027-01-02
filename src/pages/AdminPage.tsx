@@ -68,6 +68,7 @@ import { RewardsPolicySettings } from '../components/admin/RewardsPolicySettings
 import { BoxdWebhookSettings } from '../components/admin/BoxdWebhookSettings';
 import { AdminCreditNotesTab } from '../components/admin/AdminCreditNotesTab';
 import { AdminReviewsTab } from '../components/admin/AdminReviewsTab';
+import { AdminAppointmentsTab } from '../components/admin/AdminAppointmentsTab';
 import {
   CANONICAL_COLLECTIONS,
   CANONICAL_PRODUCT_TYPES,
@@ -203,7 +204,7 @@ export const AdminPage: React.FC = () => {
   const [forgotStatus, setForgotStatus] = useState<'idle' | 'sending' | 'success'>('idle');
 
   // Tab state
-  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'returns' | 'enquiries' | 'promotions' | 'customers' | 'communications' | 'identity' | 'tax-master' | 'category-master' | 'material-type-master' | 'fit-profile-master' | 'rewards-policy' | 'boxd-webhook' | 'credit-notes' | 'homepage-media' | 'reviews'>(
+  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'returns' | 'enquiries' | 'promotions' | 'customers' | 'communications' | 'identity' | 'tax-master' | 'category-master' | 'material-type-master' | 'fit-profile-master' | 'rewards-policy' | 'boxd-webhook' | 'credit-notes' | 'homepage-media' | 'reviews' | 'appointments'>(
     (location.state as { tab?: string } | null)?.tab as any || 'orders'
   );
 
@@ -2769,7 +2770,8 @@ export const AdminPage: React.FC = () => {
         { key: 'identity', label: 'Identity Management', icon: IdCard },
         { key: 'communications', label: 'Communication Centre', icon: Radio },
         { key: 'enquiries', label: 'Customer Enquiries', icon: Mail, count: enquiries.length },
-        { key: 'reviews', label: 'Customer Reviews', icon: Star }
+        { key: 'reviews', label: 'Customer Reviews', icon: Star },
+        { key: 'appointments', label: 'Appointment Requests', icon: Calendar }
       ]
     },
     {
@@ -2807,7 +2809,8 @@ export const AdminPage: React.FC = () => {
     'boxd-webhook': 'Boxd Logistics Webhook',
     'credit-notes': 'GST Credit Notes',
     'homepage-media': 'Homepage Media CMS',
-    reviews: 'Customer Reviews'
+    reviews: 'Customer Reviews',
+    appointments: 'Appointment Requests'
   };
 
   // Shared between the Browse-by-Style catalog view and the empty state of
@@ -3272,6 +3275,10 @@ export const AdminPage: React.FC = () => {
 
           {activeTab === 'reviews' && (
             <AdminReviewsTab allProducts={allProducts} refreshProducts={refreshProducts} showToast={showToast} />
+          )}
+
+          {activeTab === 'appointments' && (
+            <AdminAppointmentsTab showToast={showToast} />
           )}
 
           {activeTab === 'orders' && (

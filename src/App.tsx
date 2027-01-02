@@ -19,6 +19,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
 import { ReturnsExchangesPage } from './pages/ReturnsExchangesPage';
 import { ContactSupportPage } from './pages/ContactSupportPage';
+import { AppointmentPage } from './pages/AppointmentPage';
 import { ShippingDeliveryPage } from './pages/ShippingDeliveryPage';
 import { AboutPage } from './pages/AboutPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
@@ -187,6 +188,7 @@ export default function App() {
               <Route path="/returns" element={<ReturnsExchangesPage />} />
               <Route path="/contact-support" element={<ContactSupportPage />} />
               <Route path="/contact" element={<ContactSupportPage />} />
+              <Route path="/book-appointment" element={<AppointmentPage />} />
               <Route path="/shipping-delivery" element={<ShippingDeliveryPage />} />
               <Route path="/shipping" element={<Navigate to="/shipping-delivery" replace />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />

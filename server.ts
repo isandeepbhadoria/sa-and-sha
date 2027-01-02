@@ -9943,6 +9943,142 @@ async function startServer() {
     }
   });
 
+  // In-memory rate limiter for appointment booking submissions (max 5 per 10 minutes per IP)
+  const appointmentRateLimiter = new Map<string, { count: number; resetAt: number }>();
+
+  const APPOINTMENT_TIME_SLOTS = [
+    "10:00 AM - 12:00 PM",
+    "12:00 PM - 2:00 PM",
+    "2:00 PM - 4:00 PM",
+    "4:00 PM - 6:00 PM"
+  ];
+  const APPOINTMENT_PURPOSES = ["new_garment", "customization", "alteration", "other"];
+
+  // Showroom Appointment Booking API Endpoint (POST /api/appointments)
+  app.post("/api/appointments", async (req, res) => {
+    try {
+      const {
+        fullName,
+        email,
+        mobile,
+        preferredDate,
+        preferredTimeSlot,
+        purpose,
+        productId,
+        productName,
+        productImage,
+        notes,
+        honeypot
+      } = req.body;
+
+      if (honeypot) {
+        return res.status(400).json({ success: false, error: "Bot submission detected." });
+      }
+
+      const clientIp = req.ip || req.headers["x-forwarded-for"] || "client";
+      const rateKey = Array.isArray(clientIp) ? clientIp[0] : String(clientIp);
+      const now = Date.now();
+      const userLimit = appointmentRateLimiter.get(rateKey);
+
+      if (userLimit) {
+        if (now < userLimit.resetAt) {
+          if (userLimit.count >= 5) {
+            return res.status(429).json({
+              success: false,
+              error: "Too many appointment requests. Please wait a few minutes before trying again."
+            });
+          }
+          userLimit.count += 1;
+        } else {
+          appointmentRateLimiter.set(rateKey, { count: 1, resetAt: now + 10 * 60 * 1000 });
+        }
+      } else {
+        appointmentRateLimiter.set(rateKey, { count: 1, resetAt: now + 10 * 60 * 1000 });
+      }
+
+      const cleanName = (fullName || "").toString().trim();
+      const cleanEmail = (email || "").toString().trim().toLowerCase();
+      const cleanMobile = (mobile || "").toString().trim();
+      const cleanDate = (preferredDate || "").toString().trim();
+      const cleanSlot = (preferredTimeSlot || "").toString().trim();
+      const cleanPurpose = (purpose || "").toString().trim();
+      const cleanNotes = (notes || "").toString().trim();
+
+      if (!cleanName || cleanName.length < 2) {
+        return res.status(400).json({ success: false, error: "Please enter your full name." });
+      }
+
+      const phoneDigits = cleanMobile.replace(/\D/g, "");
+      if (!cleanMobile || phoneDigits.length < 10) {
+        return res.status(400).json({ success: false, error: "Please enter a valid mobile number (at least 10 digits)." });
+      }
+
+      if (cleanEmail) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(cleanEmail)) {
+          return res.status(400).json({ success: false, error: "Please enter a valid email address." });
+        }
+      }
+
+      const parsedDate = new Date(`${cleanDate}T00:00:00`);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (!cleanDate || isNaN(parsedDate.getTime()) || parsedDate < today) {
+        return res.status(400).json({ success: false, error: "Please choose a valid, upcoming date for your visit." });
+      }
+
+      if (!APPOINTMENT_TIME_SLOTS.includes(cleanSlot)) {
+        return res.status(400).json({ success: false, error: "Please choose a valid time slot." });
+      }
+
+      if (!APPOINTMENT_PURPOSES.includes(cleanPurpose)) {
+        return res.status(400).json({ success: false, error: "Please choose the purpose of your visit." });
+      }
+
+      if (cleanNotes.length > 1000) {
+        return res.status(400).json({ success: false, error: "Notes must not exceed 1000 characters." });
+      }
+
+      const randomSuffix = Math.floor(10000 + Math.random() * 90000);
+      const appointmentId = `APT-${randomSuffix}`;
+
+      const appointmentPayload = {
+        appointment_ref: appointmentId,
+        customer_name: cleanName,
+        customer_email: cleanEmail,
+        customer_phone: cleanMobile,
+        preferred_date: cleanDate,
+        preferred_time_slot: cleanSlot,
+        purpose: cleanPurpose,
+        product_id: (productId || "").toString().trim(),
+        product_name: (productName || "").toString().trim(),
+        product_image: (productImage || "").toString().trim(),
+        notes: cleanNotes,
+        status: "pending",
+        confirmed_date: "",
+        confirmed_time_slot: "",
+        admin_notes: "",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+
+      const adminDb = getAdminDb();
+      await adminDb.collection("appointments").add(appointmentPayload);
+
+      console.log(`[APPOINTMENT] New showroom appointment request #${appointmentId} from ${cleanName} (${cleanMobile}) for ${cleanDate} ${cleanSlot}`);
+
+      return res.json({
+        success: true,
+        appointmentId,
+        message: "Your appointment request has been received. Our team will call you shortly to confirm the date and time."
+      });
+
+    } catch (err: any) {
+      console.error("Error processing appointment booking:", err);
+      return res.status(500).json({ success: false, error: "An unexpected error occurred. Please try again or email sales@sa-and-sha.com directly." });
+    }
+  });
+
   // 9. Admin API: Get All Enquiries
   app.get("/api/admin/enquiries", async (req, res) => {
     try {

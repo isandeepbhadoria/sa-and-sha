@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { COLOR_SWATCHES } from '../data';
 import { useShop } from '../context/ShopContext';
-import { Star, Heart, ShoppingBag, Plus, Minus, MapPin, Truck, HelpCircle, ChevronRight, Check, X } from 'lucide-react';
+import { Star, Heart, ShoppingBag, Plus, Minus, MapPin, Truck, HelpCircle, ChevronRight, Check, X, Calendar } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSEO } from '../hooks/useSEO';
@@ -588,6 +588,16 @@ export const ProductDetailPage: React.FC = () => {
                   </button>
 
                 </div>
+
+                {/* Customize / Book Appointment CTA */}
+                <Link
+                  to="/book-appointment"
+                  state={{ productId: product.id, productName: product.name, productImage: product.images[0] }}
+                  className="flex items-center justify-center gap-2 py-2.5 px-4 rounded border border-dashed border-[#B08D57]/50 text-[#B08D57] hover:bg-[#F4E6D7]/20 transition-colors text-xs font-sans font-semibold"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Want this customized? Book a showroom fitting</span>
+                </Link>
               </div>
             </>
           )}

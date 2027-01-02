@@ -214,5 +214,14 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin() && isValidId(mediaId);
     }
+
+    // Showroom appointment requests. Submission goes through POST
+    // /api/appointments using the Admin SDK (like reviews), which bypasses
+    // these rules entirely — the rule below only covers the Admin
+    // moderation UI (AdminAppointmentsTab), which reads/writes directly via
+    // the client Firestore SDK since the admin is Firebase-Auth'd.
+    match /appointments/{appointmentId} {
+      allow read, write: if isAdmin();
+    }
   }
 }
