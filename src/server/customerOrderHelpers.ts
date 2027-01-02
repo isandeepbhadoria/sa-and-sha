@@ -242,7 +242,7 @@ export async function getCustomerOrderDetail(
   }
 
   // Bounded timeline and notification logs read
-  const [notifSnap, eventsSnap] = await Promise.all([
+  const [notifSnap, eventsSnap, reviewsSnap] = await Promise.all([
     adminDb.collection("notification_logs")
       .where("customer_profile_id", "==", profileId)
       .limit(20)
@@ -252,8 +252,19 @@ export async function getCustomerOrderDetail(
       .collection("events")
       .orderBy("occurred_at", "desc")
       .limit(10)
+      .get(),
+    adminDb.collection("reviews")
+      .where("orderId", "==", orderData.id)
       .get()
   ]);
+
+  // Items this customer already reviewed from this order — lets the UI show
+  // "Reviewed" instead of "Write Review" without a second round-trip.
+  const reviewedProductIds: string[] = [];
+  reviewsSnap.forEach((dSnap: any) => {
+    const pId = dSnap.data()?.productId;
+    if (pId) reviewedProductIds.push(pId);
+  });
 
   // Filter notifications linked to this order
   const orderId = orderData.order_id || orderData.id;
@@ -343,7 +354,8 @@ export async function getCustomerOrderDetail(
       can_cancel: canCancel,
       can_return: canReturn,
       can_reorder: true,
-      can_invoice: true
+      can_invoice: true,
+      reviewed_product_ids: reviewedProductIds
     }
   };
 }

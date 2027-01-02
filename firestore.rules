@@ -81,6 +81,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Product reviews. Customers have no Firebase Auth identity (see
+    // getVerifiedCustomerProfile's session-token scheme), so submission goes
+    // through POST /api/customer/reviews using the Admin SDK, which bypasses
+    // these rules entirely — the write rule below only covers the Admin
+    // moderation UI (approve/reject, direct from AdminPage.tsx). Public read
+    // is scoped to approved reviews only; pending/rejected stay admin-only so
+    // a customer can't see moderation state for other customers' reviews.
+    match /reviews/{reviewId} {
+      allow read: if resource.data.status == 'approved' || isAdmin();
+      allow write: if isAdmin();
+    }
+
     match /orders/{orderId} {
       // Unauthenticated clients cannot read, create, update, or delete orders.
       // Only authenticated sales@sa-and-sha.com admin has client-side access.

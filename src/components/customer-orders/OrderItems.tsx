@@ -1,5 +1,5 @@
 import React from "react";
-import { Package } from "lucide-react";
+import { Package, CheckCircle2 } from "lucide-react";
 
 export interface OrderLineItem {
   product_id: string;
@@ -14,14 +14,16 @@ export interface OrderLineItem {
 
 interface OrderItemsProps {
   items: OrderLineItem[];
-  onReviewClick?: (productId: string, productName: string) => void;
+  onReviewClick?: (productId: string, productName: string, productImage: string) => void;
   isDelivered?: boolean;
+  reviewedProductIds?: string[];
 }
 
 export const OrderItems: React.FC<OrderItemsProps> = ({
   items,
   onReviewClick,
-  isDelivered = false
+  isDelivered = false,
+  reviewedProductIds = []
 }) => {
   return (
     <div className="bg-white rounded-xl border border-stone-200 p-6">
@@ -65,12 +67,19 @@ export const OrderItems: React.FC<OrderItemsProps> = ({
               </p>
 
               {isDelivered && onReviewClick && (
-                <button
-                  onClick={() => onReviewClick(item.product_id, item.name)}
-                  className="mt-2 text-xs font-medium text-amber-800 hover:text-amber-900 underline block"
-                >
-                  Write Review
-                </button>
+                reviewedProductIds.includes(item.product_id) ? (
+                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Reviewed
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => onReviewClick(item.product_id, item.name, item.image)}
+                    className="mt-2 text-xs font-medium text-amber-800 hover:text-amber-900 underline block"
+                  >
+                    Write Review
+                  </button>
+                )
               )}
             </div>
           </div>

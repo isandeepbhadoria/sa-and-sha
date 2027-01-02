@@ -48,7 +48,8 @@ import {
   Ruler,
   FolderTree,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Star
 } from 'lucide-react';
 import { HomepageMediaAdmin } from '../components/admin/HomepageMediaAdmin';
 import { AdminShell } from '../components/admin/AdminShell';
@@ -62,10 +63,11 @@ import { AdminReturnsTab } from '../components/admin-returns/AdminReturnsTab';
 import { TaxMasterAdminTab } from '../components/admin/TaxMasterAdminTab';
 import { CategoryMasterAdminTab } from '../components/admin/CategoryMasterAdminTab';
 import { SimpleMasterListTab } from '../components/admin/SimpleMasterListTab';
-import { ImageCropModal } from '../components/admin/ImageCropModal';
+import { ImageCropModal } from '../components/ImageCropModal';
 import { RewardsPolicySettings } from '../components/admin/RewardsPolicySettings';
 import { BoxdWebhookSettings } from '../components/admin/BoxdWebhookSettings';
 import { AdminCreditNotesTab } from '../components/admin/AdminCreditNotesTab';
+import { AdminReviewsTab } from '../components/admin/AdminReviewsTab';
 import {
   CANONICAL_COLLECTIONS,
   CANONICAL_PRODUCT_TYPES,
@@ -201,7 +203,7 @@ export const AdminPage: React.FC = () => {
   const [forgotStatus, setForgotStatus] = useState<'idle' | 'sending' | 'success'>('idle');
 
   // Tab state
-  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'returns' | 'enquiries' | 'promotions' | 'customers' | 'communications' | 'identity' | 'tax-master' | 'category-master' | 'material-type-master' | 'fit-profile-master' | 'rewards-policy' | 'boxd-webhook' | 'credit-notes' | 'homepage-media'>(
+  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'returns' | 'enquiries' | 'promotions' | 'customers' | 'communications' | 'identity' | 'tax-master' | 'category-master' | 'material-type-master' | 'fit-profile-master' | 'rewards-policy' | 'boxd-webhook' | 'credit-notes' | 'homepage-media' | 'reviews'>(
     (location.state as { tab?: string } | null)?.tab as any || 'orders'
   );
 
@@ -2766,7 +2768,8 @@ export const AdminPage: React.FC = () => {
         { key: 'customers', label: 'Customers', icon: Users },
         { key: 'identity', label: 'Identity Management', icon: IdCard },
         { key: 'communications', label: 'Communication Centre', icon: Radio },
-        { key: 'enquiries', label: 'Customer Enquiries', icon: Mail, count: enquiries.length }
+        { key: 'enquiries', label: 'Customer Enquiries', icon: Mail, count: enquiries.length },
+        { key: 'reviews', label: 'Customer Reviews', icon: Star }
       ]
     },
     {
@@ -2803,7 +2806,8 @@ export const AdminPage: React.FC = () => {
     'rewards-policy': 'Sa and Sha Rewards Settings',
     'boxd-webhook': 'Boxd Logistics Webhook',
     'credit-notes': 'GST Credit Notes',
-    'homepage-media': 'Homepage Media CMS'
+    'homepage-media': 'Homepage Media CMS',
+    reviews: 'Customer Reviews'
   };
 
   // Shared between the Browse-by-Style catalog view and the empty state of
@@ -3264,6 +3268,10 @@ export const AdminPage: React.FC = () => {
 
           {activeTab === 'homepage-media' && (
             <HomepageMediaAdmin getAdminAuthToken={getAdminAuthToken} />
+          )}
+
+          {activeTab === 'reviews' && (
+            <AdminReviewsTab allProducts={allProducts} refreshProducts={refreshProducts} showToast={showToast} />
           )}
 
           {activeTab === 'orders' && (

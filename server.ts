@@ -280,6 +280,7 @@ import {
   reorderPreview,
   cancelCustomerOrder
 } from "./src/server/customerOrderHelpers";
+import { submitProductReview } from "./src/server/reviewHelpers";
 import {
   getCustomerReturnRequests,
   getCustomerReturnRequestById,
@@ -13329,6 +13330,73 @@ async function startServer() {
     } catch (err: any) {
       console.error("Error in POST /api/customer/returns:", err);
       return res.status(500).json({ success: false, error: "Failed to submit return request." });
+    }
+  });
+
+  // POST /api/customer/reviews — Submit a product review for a delivered order item
+  app.post("/api/customer/reviews", async (req, res) => {
+    try {
+      const authResult = await getVerifiedCustomerProfile(req);
+      if (!authResult) {
+        return res.status(401).json({
+          success: false,
+          error: "Authentication required. Please verify via OTP to write a review."
+        });
+      }
+
+      const { orderId, productId, rating, comment, photoDataUrl } = req.body;
+
+      if (!orderId || typeof orderId !== "string") {
+        return res.status(400).json({ success: false, error: "Missing order reference." });
+      }
+      if (!productId || typeof productId !== "string") {
+        return res.status(400).json({ success: false, error: "Missing product reference." });
+      }
+
+      const numRating = Math.round(Number(rating));
+      if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
+        return res.status(400).json({ success: false, error: "Rating must be between 1 and 5 stars." });
+      }
+
+      const trimmedComment = (comment || "").toString().trim();
+      if (trimmedComment.length < 5) {
+        return res.status(400).json({ success: false, error: "Please write a few words about your experience." });
+      }
+      if (trimmedComment.length > 2000) {
+        return res.status(400).json({ success: false, error: "Review is too long (max 2000 characters)." });
+      }
+
+      let cleanPhotoDataUrl: string | null = null;
+      if (photoDataUrl != null) {
+        if (typeof photoDataUrl !== "string" || !photoDataUrl.startsWith("data:image/")) {
+          return res.status(400).json({ success: false, error: "Invalid photo format." });
+        }
+        // ~1.4MB base64 ceiling keeps the review doc safely under Firestore's 1MB document limit.
+        if (photoDataUrl.length > 1_400_000) {
+          return res.status(400).json({ success: false, error: "Photo is too large. Please try again." });
+        }
+        cleanPhotoDataUrl = photoDataUrl;
+      }
+
+      const adminDb = getAdminDb();
+      const result = await submitProductReview(adminDb, {
+        profileId: authResult.profileId,
+        profile: authResult.profile,
+        orderId: orderId.trim(),
+        productId: productId.trim(),
+        rating: numRating,
+        comment: trimmedComment,
+        photoDataUrl: cleanPhotoDataUrl
+      });
+
+      if (!result.success) {
+        return res.status(result.statusCode || 400).json(result);
+      }
+
+      return res.json(result);
+    } catch (err: any) {
+      console.error("Error in POST /api/customer/reviews:", err);
+      return res.status(500).json({ success: false, error: "Failed to submit review." });
     }
   });
 

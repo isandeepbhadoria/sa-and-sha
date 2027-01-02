@@ -21,6 +21,7 @@ import { OrderNotificationHistory, OrderNotificationLog } from "../components/cu
 import { CancelOrderModal } from "../components/customer-orders/CancelOrderModal";
 import { ReorderPreviewModal, ReorderPreviewData } from "../components/customer-orders/ReorderPreviewModal";
 import { OrderHelpModal } from "../components/customer-orders/OrderHelpModal";
+import { WriteReviewModal } from "../components/customer-orders/WriteReviewModal";
 
 export const CustomerOrderDetailsPage: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
@@ -40,6 +41,8 @@ export const CustomerOrderDetailsPage: React.FC = () => {
   const [reorderLoading, setReorderLoading] = useState(false);
 
   const [showHelpModal, setShowHelpModal] = useState(false);
+
+  const [reviewTarget, setReviewTarget] = useState<{ productId: string; productName: string; productImage: string } | null>(null);
 
   const fetchOrderDetail = async () => {
     if (!orderId) return;
@@ -359,7 +362,8 @@ export const CustomerOrderDetailsPage: React.FC = () => {
             <OrderItems
               items={order.items || []}
               isDelivered={isDelivered}
-              onReviewClick={(pId, pName) => alert(`Review form for ${pName}`)}
+              reviewedProductIds={order.reviewed_product_ids || []}
+              onReviewClick={(pId, pName, pImage) => setReviewTarget({ productId: pId, productName: pName, productImage: pImage })}
             />
 
             {/* Tracking Panel */}
@@ -489,6 +493,21 @@ export const CustomerOrderDetailsPage: React.FC = () => {
         onClose={() => setShowHelpModal(false)}
         orderNumber={order?.order_id || ""}
       />
+
+      {reviewTarget && (
+        <WriteReviewModal
+          isOpen={true}
+          onClose={() => setReviewTarget(null)}
+          orderId={order.id}
+          productId={reviewTarget.productId}
+          productName={reviewTarget.productName}
+          productImage={reviewTarget.productImage}
+          onSubmitted={() => {
+            setReviewTarget(null);
+            fetchOrderDetail();
+          }}
+        />
+      )}
     </div>
   );
 };

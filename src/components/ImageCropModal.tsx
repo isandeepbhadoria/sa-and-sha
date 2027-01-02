@@ -5,7 +5,7 @@ import {
   centeredOffset,
   clampOffset,
   computeSourceCropRect
-} from '../../utils/imageCropMath';
+} from '../utils/imageCropMath';
 
 // Draws the current crop window onto a canvas at the target export size and
 // compresses it, stepping quality down until under maxBytes (or the floor).

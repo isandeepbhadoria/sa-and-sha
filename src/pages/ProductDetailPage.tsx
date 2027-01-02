@@ -9,6 +9,7 @@ import { useSEO } from '../hooks/useSEO';
 import { RETURNS_CONFIG } from '../config/returnsConfig';
 import { NotFoundPage } from './NotFoundPage';
 import { findPrintSiblings } from '../utils/productGrouping';
+import { ProductReviews } from '../components/ProductReviews';
 import { isSizeOutOfStock, isProductSoldOut } from '../utils/stockHelpers';
 
 export const ProductDetailPage: React.FC = () => {
@@ -709,6 +710,9 @@ export const ProductDetailPage: React.FC = () => {
         </div>
 
       </div>
+
+      {/* 2.5. Customer Reviews */}
+      <ProductReviews productId={product.id} />
 
       {/* 3. "YOU MAY ALSO LIKE" Related products carousel */}
       {relatedProducts.length > 0 && (
